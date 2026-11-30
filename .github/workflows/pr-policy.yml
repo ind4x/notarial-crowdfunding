@@ -1,0 +1,99 @@
+name: PR Contribution Policy
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  contribution-format:
+    name: contribution-format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with PR history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate branch name, PR title, and commit messages
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          conv_re = re.compile(
+              r"^(feat|fix|docs|test|refactor|chore|ci|security|perf|style|build)(\([a-z0-9-]+\))?!?: .{5,}$"
+          )
+          branch_re = re.compile(
+              r"^(feat|fix|docs|test|refactor|chore|ci|security|perf|build)/[a-z0-9._-]+$"
+          )
+          emoji_re = re.compile(r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF]")
+
+          pr_title = os.environ["PR_TITLE"].strip()
+          head_ref = os.environ["HEAD_REF"].strip()
+          base_sha = os.environ["BASE_SHA"].strip()
+          head_sha = os.environ["HEAD_SHA"].strip()
+
+          errors = []
+
+          if not branch_re.match(head_ref):
+              errors.append(
+                  f"Invalid branch name '{head_ref}'. Expected format: "
+                  "<type>/<short-kebab-description> (allowed types: feat, fix, docs, test, refactor, chore, ci, security, perf, build)."
+              )
+
+          if not conv_re.match(pr_title):
+              errors.append(
+                  f"Invalid PR title '{pr_title}'. Expected Conventional Commit format: "
+                  "<type>(<optional-scope>): <description (min 5 chars)>."
+              )
+          if emoji_re.search(pr_title):
+              errors.append(f"PR title must not contain emojis: '{pr_title}'")
+
+          log_output = subprocess.check_output(
+              ["git", "log", "--format=%H:::%s", f"{base_sha}..{head_sha}"],
+              text=True,
+          ).strip()
+
+          commits = [line for line in log_output.splitlines() if line]
+          if not commits:
+              errors.append("No commits found in pull request range.")
+
+          for entry in commits:
+              sha, subject = entry.split(":::", 1)
+              short_sha = sha[:7]
+              if subject.startswith("Merge "):
+                  continue
+              if not conv_re.match(subject):
+                  errors.append(
+                      f"Commit {short_sha} violates Conventional Commits: '{subject}'"
+                  )
+              if emoji_re.search(subject):
+                  errors.append(
+                      f"Commit {short_sha} must not contain emojis: '{subject}'"
+                  )
+
+          if errors:
+              print("Contribution policy validation failed:", file=sys.stderr)
+              for err in errors:
+                  print(f"  - {err}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Branch '{head_ref}', PR title, and {len(commits)} commit(s) comply with CONTRIBUTING.md.")
+          EOF
