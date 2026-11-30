@@ -1,5 +1,7 @@
 # notarial-crowdfunding
 
+Languages: **English** | [Français](README.fr.md)
+
 `notarial-crowdfunding` is a hybrid Ethereum decentralized application (dApp) for multi-campaign crowdfunding with notarized legal-deed value, developed for the Blockchain module at Universite Mundiapolis.
 
 Rather than treating crowdfunding security and notarial document compliance as separate problems, `notarial-crowdfunding` unifies isolated ETH escrow, milestone-based post-funding governance, and reentrancy defenses with salted-hash on-chain KYC, client-side encrypted IPFS document anchoring, EIP-712 typed legal consent, and KYC-gated ERC-1155 share tokenization.
@@ -235,10 +237,13 @@ Final-Project/
 │   ├── package.json                    # Dependencies and npm workflow scripts
 │   └── tsconfig.json                   # TypeScript compiler configuration
 ├── docs/
-│   ├── analyse.md                      # Functional, business, and traceability analysis
-│   └── conception.md                   # Detailed technical architecture, math proofs, and trade-offs
+│   ├── analyse.md                      # Functional, business, and traceability analysis (French)
+│   ├── analysis.en.md                  # Functional, business, and traceability analysis (English)
+│   ├── conception.md                   # Detailed technical architecture, math proofs, and trade-offs (French)
+│   └── design.en.md                    # Detailed technical architecture, math proofs, and trade-offs (English)
 ├── Projet_Financement_participatif.pdf # Original academic project specification
-└── README.md                           # Project overview, architecture, and usage guide
+├── README.md                           # Project overview, architecture, and usage guide (English)
+└── README.fr.md                        # Project overview, architecture, and usage guide (French)
 ```
 
 ---
@@ -323,10 +328,10 @@ npm run test:integration
 
 ## Documentation
 
-Detailed French-language engineering specifications are maintained in the `docs/` directory:
+Detailed engineering specifications are maintained in both English and French in the `docs/` directory:
 
-- [Functional and Business Analysis](docs/analyse.md): Project scope, hybrid justification combining Idea 1 and Idea 2, actors, state machine, v1/v2 prioritization, and requirement traceability matrix.
-- [Technical Design Specification](docs/conception.md): Complete Solidity contract specifications, ERC-2222 mathematical proofs, Mermaid sequence diagrams, AES-256-GCM / RSA-OAEP IPFS protocol, threat model, comparative architectural trade-offs, and defense demonstration script.
+- **Functional and Business Analysis:** [English](docs/analysis.en.md) | [Français](docs/analyse.md) — Project scope, hybrid justification combining Idea 1 and Idea 2, actors, state machine, v1/v2 prioritization, and requirement traceability matrix.
+- **Technical Design Specification:** [English](docs/design.en.md) | [Français](docs/conception.md) — Complete Solidity contract specifications, ERC-2222 mathematical proofs, Mermaid sequence diagrams, AES-256-GCM / RSA-OAEP IPFS protocol, threat model, comparative architectural trade-offs, and defense demonstration script.
 
 ---
 
