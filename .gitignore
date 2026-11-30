@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Hardhat generated files
+code-base/cache/
+code-base/artifacts/
+code-base/typechain-types/
+code-base/coverage/
+code-base/coverage.json
+
+# Build & logs
+dist/
+*.log
+npm-debug.log*
+
+# Environment & local secrets
+.env
+.env.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

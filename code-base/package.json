@@ -1,0 +1,29 @@
+{
+  "name": "notarial-crowdfunding-contracts",
+  "version": "1.0.0",
+  "description": "Smart contracts Hardhat pour la plateforme hybride d'investissement participatif a valeur d'acte notarie",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "clean": "hardhat clean",
+    "test": "hardhat test",
+    "test:unit": "hardhat test test/unit/*.test.ts",
+    "test:security": "hardhat test test/security/*.test.ts",
+    "test:integration": "hardhat test test/integration/*.test.ts",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy-local.ts --network localhost",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.1.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.9",
+    "@types/node": "^22.10.0",
+    "hardhat": "^2.22.17",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  }
+}
