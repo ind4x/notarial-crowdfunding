@@ -1,5 +1,7 @@
 # Conception technique : plateforme hybride d'investissement participatif à valeur d'acte notarié
 
+Langues : [English](design.en.md) | **Français**
+
 Ce document constitue le dossier de conception technique détaillée du **Projet 2 (Module Blockchain — Université Mundiapolis, Filière Ingénierie Informatique)**. Il traduit les exigences fonctionnelles, métier et sécuritaires établies dans le document d'[analyse fonctionnelle et métier](./analyse.md) en spécifications d'ingénierie directement exécutables : architecture en couches, modèle de données et interfaces des contrats intelligents (`Solidity ^0.8.24`, OpenZeppelin v5), protocole cryptographique hybride sur IPFS, modèle de menaces, découpage de l'application décentralisée (dApp), justification comparative des choix techniques et plan de vérification.
 
 ---
