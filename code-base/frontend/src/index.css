@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+/*
+ * Sanzo Wada Color Combination ID 243:
+ * - Slate Color  (#34454c) : Primary institutional ink, navigation chrome, primary CTA
+ * - Raw Sienna   (#bb7125) : Intentional terracotta accent, focus rings, active indicators
+ * - Ivory Buff   (#ebd3a2) : Warm architectural parchment highlight & selection surface
+ * - Olive Green  (#6b7140) : Verified / approved / funded semantic status
+ *
+ * Neutral paper surfaces:
+ * - Canvas  : #faf9f6
+ * - Surface : #ffffff
+ * - Muted   : #f2efe9
+ * - Ink     : #1c2428 (>= 12:1 on canvas)
+ * - Ink-2   : #516068 (>= 6.1:1 on canvas)
+ * - Danger  : #a62c37 (Carmine Red — Sanzo Wada ID 221 semantic alert)
+ */
+
+@theme {
+  --color-canvas: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2efe9;
+  --color-ink: #1c2428;
+  --color-ink-muted: #516068;
+  --color-slate-ink: #34454c;
+  --color-sienna: #bb7125;
+  --color-ivory: #ebd3a2;
+  --color-olive: #6b7140;
+  --color-carmine: #a62c37;
+
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light;
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Tabular numerals for ETH amounts, shares, timestamps, and percentages */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layered subtle shadows (surfaces.md: shadows over hard borders) */
+.shadow-deed {
+  box-shadow:
+    0 1px 2px rgba(28, 36, 40, 0.05),
+    0 4px 12px rgba(28, 36, 40, 0.04),
+    0 0 0 1px rgba(52, 69, 76, 0.08);
+}
+
+.shadow-deed-hover {
+  box-shadow:
+    0 2px 4px rgba(28, 36, 40, 0.06),
+    0 10px 24px rgba(28, 36, 40, 0.07),
+    0 0 0 1px rgba(187, 113, 37, 0.25);
+}
+
+/* Browser surface theming: focus rings, carets, scrollbars */
+*:focus-visible {
+  outline: 2px solid var(--color-sienna);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--color-sienna);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(52, 69, 76, 0.25);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 69, 76, 0.45);
+}
+
+/* Tactile button feedback (make-interfaces-feel-better: 0.96 scale, specific transitions only) */
+.btn-tactile {
+  transition-property: transform, background-color, color, box-shadow, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.96);
+}

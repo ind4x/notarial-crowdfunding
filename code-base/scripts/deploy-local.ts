@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { ethers } from "hardhat";
 
 export interface DeployedProtocol {
@@ -61,6 +63,32 @@ export async function deployProtocol(): Promise<DeployedProtocol> {
 
 async function main(): Promise<void> {
   const deployed = await deployProtocol();
+
+  const deploymentsPath = path.resolve(
+    __dirname,
+    "..",
+    "frontend",
+    "src",
+    "config",
+    "deployments.local.json"
+  );
+  if (fs.existsSync(path.dirname(deploymentsPath))) {
+    fs.writeFileSync(
+      deploymentsPath,
+      JSON.stringify(
+        {
+          chainId: 31337,
+          rpcUrl: "http://127.0.0.1:8545",
+          identityRegistry: deployed.identityRegistry,
+          investmentShares: deployed.investmentShares,
+          secondaryMarket: deployed.secondaryMarket,
+          campaignFactory: deployed.campaignFactory,
+        },
+        null,
+        2
+      ) + "\n"
+    );
+  }
 
   console.log("Protocol deployed successfully on local network:");
   console.log(`  Admin / Notary   : ${deployed.deployer}`);
