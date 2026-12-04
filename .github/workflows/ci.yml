@@ -49,6 +49,32 @@ jobs:
           CI: "true"
         run: npm run test
 
+  frontend-ci:
+    name: frontend-ci
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: code-base/frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: code-base/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Build production Vite bundle
+        run: npm run build
+
   docs-check:
     name: docs-check
     runs-on: ubuntu-latest
