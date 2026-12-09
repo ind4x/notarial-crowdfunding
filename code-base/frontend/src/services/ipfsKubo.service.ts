@@ -1,6 +1,12 @@
 const KUBO_CONFIG_STORAGE_KEY = "actechain_kubo_config_v1";
 const LOCAL_IPFS_CACHE_STORAGE_KEY = "actechain_ipfs_local_cache_v1";
 
+const PINATA_PIN_JSON_URL = "https://api.pinata.cloud/pinning/pinJSONToIPFS";
+const PINATA_AUTH_TEST_URL = "https://api.pinata.cloud/data/testAuthentication";
+const DEFAULT_PINATA_GATEWAY = "https://gateway.pinata.cloud";
+
+export type IpfsProviderKind = "pinata" | "kubo" | "cache";
+
 export interface KuboConfig {
   apiUrl: string;
   gatewayUrl: string;
@@ -15,6 +21,24 @@ const inMemoryFallbackCache = new Map<string, string>();
 
 function stripTrailingSlash(url: string): string {
   return url.trim().replace(/\/+$/, "");
+}
+
+function getPinataJwt(): string {
+  const raw = import.meta.env.VITE_PINATA_JWT;
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+function getPinataGateway(): string {
+  const raw = import.meta.env.VITE_PINATA_GATEWAY;
+  if (typeof raw === "string" && raw.trim().length > 0) {
+    const cleaned = stripTrailingSlash(raw);
+    return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  }
+  return DEFAULT_PINATA_GATEWAY;
+}
+
+export function isPinataConfigured(): boolean {
+  return getPinataJwt().length > 0;
 }
 
 export function getKuboConfig(): KuboConfig {
@@ -77,6 +101,9 @@ export function resetKuboConfig(): KuboConfig {
 
 export function getIpfsGatewayUrl(cid: string): string {
   const cleanCid = cid.trim().replace(/^ipfs:\/\//i, "");
+  if (isPinataConfigured()) {
+    return `${getPinataGateway()}/ipfs/${cleanCid}`;
+  }
   const { gatewayUrl } = getKuboConfig();
   return `${gatewayUrl}/ipfs/${cleanCid}`;
 }
@@ -146,26 +173,94 @@ async function fetchWithTimeout(
   }
 }
 
-export async function checkKuboHealth(): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-  const { apiUrl } = getKuboConfig();
+export async function checkIpfsHealth(): Promise<{
+  online: boolean;
+  provider: IpfsProviderKind;
+}> {
+  if (typeof window === "undefined") {
+    return { online: false, provider: "cache" };
+  }
 
+  const jwt = getPinataJwt();
+  if (jwt) {
+    try {
+      const response = await fetchWithTimeout(
+        PINATA_AUTH_TEST_URL,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${jwt}` },
+        },
+        4000
+      );
+      if (response.ok) {
+        return { online: true, provider: "pinata" };
+      }
+    } catch {
+      // Pinata unreachable; try local Kubo below before reporting offline.
+    }
+  }
+
+  const { apiUrl } = getKuboConfig();
   try {
     const response = await fetchWithTimeout(
       `${apiUrl}/api/v0/id`,
       { method: "POST" },
-      2500
+      2000
     );
-    return response.ok;
+    if (response.ok) {
+      return { online: true, provider: "kubo" };
+    }
   } catch {
-    return false;
+    // Kubo not running.
   }
+
+  return { online: false, provider: "cache" };
+}
+
+export async function checkKuboHealth(): Promise<boolean> {
+  const status = await checkIpfsHealth();
+  return status.online;
 }
 
 export async function uploadJsonToIpfs(obj: unknown): Promise<string> {
   const serialized = JSON.stringify(obj);
-  const { apiUrl } = getKuboConfig();
 
+  // 1. Primary: Pinata Cloud IPFS (when VITE_PINATA_JWT is configured)
+  const jwt = getPinataJwt();
+  if (jwt) {
+    try {
+      const response = await fetchWithTimeout(
+        PINATA_PIN_JSON_URL,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwt}`,
+          },
+          body: JSON.stringify({
+            pinataOptions: { cidVersion: 1 },
+            pinataMetadata: { name: `actechain-${Date.now()}.json` },
+            pinataContent: obj,
+          }),
+        },
+        15_000
+      );
+
+      if (response.ok) {
+        const parsed = (await response.json()) as { IpfsHash?: string };
+        if (parsed.IpfsHash && parsed.IpfsHash.trim().length > 0) {
+          const cid = parsed.IpfsHash.trim();
+          writeLocalCacheEntry(cid, serialized);
+          return cid;
+        }
+      }
+    } catch {
+      // Fall through to local Kubo or offline fallback cache.
+    }
+  }
+
+  // 2. Secondary: Local IPFS Kubo node (optional offline mode)
+  const { apiUrl } = getKuboConfig();
   try {
     const formData = new FormData();
     const blob = new Blob([serialized], { type: "application/json" });
@@ -197,9 +292,10 @@ export async function uploadJsonToIpfs(obj: unknown): Promise<string> {
       }
     }
   } catch {
-    // Fall back to deterministic local offline cache when Kubo daemon is not running.
+    // Fall back to deterministic local offline cache.
   }
 
+  // 3. Offline fallback: deterministic local cache
   const localCid = await computeLocalFallbackCid(serialized);
   writeLocalCacheEntry(localCid, serialized);
   return localCid;
@@ -219,16 +315,48 @@ export async function fetchJsonFromIpfs<T>(cid: string): Promise<T | null> {
     }
   }
 
+  // Serve from local cache immediately if already fetched/pinned in this browser
+  const cachedImmediate = readLocalCacheEntry(cleanCid);
+  if (cachedImmediate) {
+    try {
+      return JSON.parse(cachedImmediate) as T;
+    } catch {
+      // Continue to network gateways if cache entry is corrupt.
+    }
+  }
+
+  // 1. Pinata gateway (primary when configured, also works for public CIDs)
+  const pinataGateway = getPinataGateway();
+  if (isPinataConfigured()) {
+    try {
+      const pinataResp = await fetchWithTimeout(
+        `${pinataGateway}/ipfs/${encodeURIComponent(cleanCid)}`,
+        { method: "GET" },
+        10_000
+      );
+      if (pinataResp.ok) {
+        const text = await pinataResp.text();
+        writeLocalCacheEntry(cleanCid, text);
+        return JSON.parse(text) as T;
+      }
+    } catch {
+      // Try public IPFS / local Kubo gateways below.
+    }
+  }
+
+  // 2. Local Kubo gateway and RPC fallback
   const { apiUrl, gatewayUrl } = getKuboConfig();
 
   try {
     const gatewayResp = await fetchWithTimeout(
       `${gatewayUrl}/ipfs/${encodeURIComponent(cleanCid)}`,
       { method: "GET" },
-      6000
+      4000
     );
     if (gatewayResp.ok) {
-      return (await gatewayResp.json()) as T;
+      const text = await gatewayResp.text();
+      writeLocalCacheEntry(cleanCid, text);
+      return JSON.parse(text) as T;
     }
   } catch {
     // Try Kubo RPC cat endpoint below.
@@ -238,21 +366,31 @@ export async function fetchJsonFromIpfs<T>(cid: string): Promise<T | null> {
     const rpcResp = await fetchWithTimeout(
       `${apiUrl}/api/v0/cat?arg=${encodeURIComponent(cleanCid)}`,
       { method: "POST" },
-      6000
+      4000
     );
     if (rpcResp.ok) {
-      return (await rpcResp.json()) as T;
+      const text = await rpcResp.text();
+      writeLocalCacheEntry(cleanCid, text);
+      return JSON.parse(text) as T;
     }
   } catch {
-    // Fall through to local cache if available.
+    // Try public Pinata gateway even if JWT is not set (e.g. incognito /verify)
   }
 
-  const cached = readLocalCacheEntry(cleanCid);
-  if (cached) {
+  if (!isPinataConfigured()) {
     try {
-      return JSON.parse(cached) as T;
+      const publicResp = await fetchWithTimeout(
+        `${pinataGateway}/ipfs/${encodeURIComponent(cleanCid)}`,
+        { method: "GET" },
+        8000
+      );
+      if (publicResp.ok) {
+        const text = await publicResp.text();
+        writeLocalCacheEntry(cleanCid, text);
+        return JSON.parse(text) as T;
+      }
     } catch {
-      return null;
+      // Nothing left to try.
     }
   }
 

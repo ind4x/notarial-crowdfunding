@@ -20,7 +20,7 @@ import {
   resetDeploymentOverride,
   saveDeploymentOverride,
 } from "../config/contracts";
-import { checkKuboHealth } from "../services/ipfsKubo.service";
+import { checkIpfsHealth, type IpfsProviderKind } from "../services/ipfsKubo.service";
 import type { DeploymentConfig } from "../types/protocol";
 
 const DISCONNECTED_SESSION_KEY = "actechain_wallet_disconnected_v1";
@@ -35,6 +35,7 @@ export interface Web3WalletContextValue {
   readWeb3: Web3;
   walletWeb3: Web3 | null;
   account: string | null;
+  ethBalanceWei: bigint | null;
   chainId: number | null;
   isConnected: boolean;
   isWrongNetwork: boolean;
@@ -43,6 +44,7 @@ export interface Web3WalletContextValue {
   blockTimestamp: number;
   blockNumber: number;
   kuboOnline: boolean;
+  ipfsProvider: IpfsProviderKind;
   config: DeploymentConfig;
   connectWallet: () => Promise<string | null>;
   disconnectWallet: () => void;
@@ -123,12 +125,14 @@ async function sendLocalJsonRpc(
 export function Web3WalletProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<DeploymentConfig>(() => getDeploymentConfig());
   const [account, setAccount] = useState<string | null>(null);
+  const [ethBalanceWei, setEthBalanceWei] = useState<bigint | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [blockTimestamp, setBlockTimestamp] = useState<number>(0);
   const [blockNumber, setBlockNumber] = useState<number>(0);
   const [kuboOnline, setKuboOnline] = useState<boolean>(false);
+  const [ipfsProvider, setIpfsProvider] = useState<IpfsProviderKind>("cache");
 
   const accountRef = useRef<string | null>(null);
   accountRef.current = account;
@@ -145,10 +149,12 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
   const isWrongNetwork = Boolean(account && chainId !== null && chainId !== config.chainId);
 
   const refreshChainMeta = useCallback(async () => {
-    const [blockResult, kuboResult, rpcChainResult] = await Promise.allSettled([
+    const activeAccount = accountRef.current;
+    const [blockResult, ipfsResult, rpcChainResult, balanceResult] = await Promise.allSettled([
       readWeb3.eth.getBlock("latest"),
-      checkKuboHealth(),
-      accountRef.current ? Promise.resolve(null) : readWeb3.eth.getChainId(),
+      checkIpfsHealth(),
+      activeAccount ? Promise.resolve(null) : readWeb3.eth.getChainId(),
+      activeAccount ? readWeb3.eth.getBalance(activeAccount) : Promise.resolve(null),
     ]);
 
     if (blockResult.status === "fulfilled" && blockResult.value) {
@@ -156,18 +162,26 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
       setBlockTimestamp(Number(blockResult.value.timestamp));
     }
 
-    if (kuboResult.status === "fulfilled") {
-      setKuboOnline(kuboResult.value);
+    if (ipfsResult.status === "fulfilled") {
+      setKuboOnline(ipfsResult.value.online);
+      setIpfsProvider(ipfsResult.value.provider);
     } else {
       setKuboOnline(false);
+      setIpfsProvider("cache");
     }
 
     if (
-      !accountRef.current &&
+      !activeAccount &&
       rpcChainResult.status === "fulfilled" &&
       rpcChainResult.value !== null
     ) {
       setChainId(Number(rpcChainResult.value));
+    }
+
+    if (activeAccount && balanceResult.status === "fulfilled" && balanceResult.value !== null) {
+      setEthBalanceWei(BigInt(balanceResult.value));
+    } else if (!activeAccount) {
+      setEthBalanceWei(null);
     }
   }, [readWeb3]);
 
@@ -235,12 +249,18 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
           : undefined;
 
       if (errorCode === 4902) {
+        const chainName =
+          config.chainId === 11155111
+            ? "Ethereum Sepolia"
+            : config.chainId === 31337
+              ? "ActeChain Local (Hardhat 31337)"
+              : `ActeChain (${config.chainId})`;
         await injected.request({
           method: "wallet_addEthereumChain",
           params: [
             {
               chainId: chainIdHex,
-              chainName: `ActeChain Local (${config.chainId})`,
+              chainName,
               rpcUrls: [config.rpcUrl],
               nativeCurrency: {
                 name: "Ether",
@@ -346,6 +366,26 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshChainMeta]);
 
+  // Refresh balance whenever active account changes
+  useEffect(() => {
+    if (!account) {
+      setEthBalanceWei(null);
+      return;
+    }
+    let cancelled = false;
+    readWeb3.eth
+      .getBalance(account)
+      .then((bal) => {
+        if (!cancelled) setEthBalanceWei(BigInt(bal));
+      })
+      .catch(() => {
+        if (!cancelled) setEthBalanceWei(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [account, readWeb3]);
+
   // Periodic chain & Kubo metadata refresh
   useEffect(() => {
     void refreshChainMeta();
@@ -405,6 +445,7 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
       readWeb3,
       walletWeb3,
       account,
+      ethBalanceWei,
       chainId,
       isConnected,
       isWrongNetwork,
@@ -413,6 +454,7 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
       blockTimestamp,
       blockNumber,
       kuboOnline,
+      ipfsProvider,
       config,
       connectWallet,
       disconnectWallet,
@@ -431,6 +473,7 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
       readWeb3,
       walletWeb3,
       account,
+      ethBalanceWei,
       chainId,
       isConnected,
       isWrongNetwork,
@@ -439,6 +482,7 @@ export function Web3WalletProvider({ children }: { children: ReactNode }) {
       blockTimestamp,
       blockNumber,
       kuboOnline,
+      ipfsProvider,
       config,
       connectWallet,
       disconnectWallet,
