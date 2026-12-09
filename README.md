@@ -38,7 +38,7 @@ The system follows a four-layer decentralized architecture where the browser con
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │               Presentation & Wallet Layer (Browser)                     │
-│  React + TypeScript (Vite) │ ethers.js v6 + TypeChain │ MetaMask        │
+│  React + TypeScript (Vite) │ web3.js v4 + JSON ABIs   │ MetaMask        │
 │  Role-based views          │ EIP-712 typed signing    │ PDF + /verify   │
 └───────────────────┬─────────────────────────────┬───────────────────────┘
                     │                             │
@@ -51,8 +51,9 @@ The system follows a four-layer decentralized architecture where the browser con
                     │                             │
                     ▼                             │ JSON-RPC (:8545)
 ┌───────────────────────────────────────┐         │ & EIP-712 Signatures
-│   Decentralized Storage (IPFS Kubo)   │         │
-│   RPC (:5001) & Gateway (:8080)       │         │
+│   Decentralized Storage (IPFS)        │         │
+│   Pinata Cloud IPFS (primary) or      │         │
+│   local Kubo (:5001 / :8080)          │         │
 │   - Public manifest (plaintext JSON)  │         │
 │   - Encrypted legal bundle (AES-GCM)  │         │
 └───────────────────────────────────────┘         │
@@ -207,12 +208,12 @@ The smart contract workspace (`code-base/`) and off-chain layers use the followi
 | :--- | :--- | :--- |
 | **Smart Contracts** | Solidity `0.8.24` (`evmVersion: "shanghai"`, `viaIR: true`, optimizer `200` runs) | On-chain escrow, KYC, ERC-1155 shares, milestones, dividends, and secondary market |
 | **Security Primitives** | `@openzeppelin/contracts` `5.1.0` (pinned for Shanghai compatibility) | Audited `AccessControl`, `ERC1155Supply`, `ReentrancyGuard`, `EIP712`, `ECDSA`, `Nonces` |
-| **Blockchain Framework** | Hardhat `^2.22.17` + `@nomicfoundation/hardhat-toolbox` `^5.0.0` | Compilation, local EVM network (`chainId: 31337`), TypeChain (`ethers-v6`), and test runner |
+| **Blockchain Framework** | Hardhat `^2.22.17` + `@nomicfoundation/hardhat-toolbox` `^5.0.0` | Compilation, local EVM (`31337`) and Sepolia (`11155111`) deployment, TypeChain (`ethers-v6`), and test runner |
 | **Language & Runtime** | TypeScript `^5.6.3`, `ts-node` `^10.9.2`, Node.js (`@types/node` `^22.10.0`) | Strict typing for deployment scripts, fixtures, and automated tests |
-| **Testing Suite** | Mocha (`@types/mocha` `^10.0.9`) + Chai (`@types/chai` `^4.3.20`) | Unit, security/reentrancy, and end-to-end integration test suites |
-| **Decentralized Storage** | Local IPFS Kubo (`:5001` RPC API, `:8080` HTTP Gateway) | Offline content-addressed pinning (`CIDv1`, `sha2-256`) for public and encrypted bundles |
-| **Client Cryptography** | W3C Web Crypto API (`window.crypto.subtle`) | Browser-native `AES-256-GCM`, `RSA-OAEP-2048`, `PBKDF2`, and `SHA-256` verification |
-| **Frontend Target Stack** | React 18, TypeScript, Vite, ethers.js v6, MetaMask | Multi-role dApp interface, local time simulation drawer, PDF certificate generator, and `/verify` |
+| **Testing Suite** | Mocha (`@types/mocha` `^10.0.9`) + Chai (`@types/chai` `^4.3.20`) | Unit, security/reentrancy, and end-to-end integration test suites (53 tests) |
+| **Decentralized Storage** | Pinata Cloud IPFS (`pinJSONToIPFS` + Gateway) with optional local IPFS Kubo fallback | Content-addressed pinning (`CIDv1`) for public manifests and AES-256-GCM encrypted legal bundles |
+| **Client Cryptography** | W3C Web Crypto API (`window.crypto.subtle`) + `IndexedDB` | Browser-native `AES-256-GCM`, `RSA-OAEP-2048`, `PBKDF2`, and `SHA-256` verification |
+| **Frontend Stack** | React 18, TypeScript, Vite 6, Tailwind CSS v4, `web3.js v4`, `jsPDF`, MetaMask | Multi-role ActeChain dApp (9 pages), local time simulation drawer, PDF/QR certificate generator, and `/verify` |
 
 ---
 
@@ -228,12 +229,22 @@ Final-Project/
 │   │   ├── interfaces/                 # Shared Solidity interfaces (IIdentityRegistry, IInvestmentCampaign, IInvestmentShares)
 │   │   ├── v2/                         # v2 governance extensions (NotaryMultisig, ActAmendment)
 │   │   └── mocks/                      # Offensive test contracts (ReentrancyAttacker)
-│   ├── scripts/                        # Local deployment and setup automation scripts
+│   ├── frontend/                       # React 18 + Vite + TypeScript + web3.js v4 dApp (ActeChain)
+│   │   ├── src/
+│   │   │   ├── abi/                    # Synced contract JSON ABIs
+│   │   │   ├── components/             # AppShell, RoleGuard, EncryptedDocumentViewer, MilestoneTimeline, LocalTimeDevTools
+│   │   │   ├── config/                 # deployments.local.json, deployments.sepolia.json, error decoder
+│   │   │   ├── contexts/               # Web3WalletContext, IdentityAndKeysContext
+│   │   │   ├── pages/                  # 9 multi-role pages (Catalogue, Detail, Onboarding, Issuer, Portfolio, Market, Notary, Verify)
+│   │   │   └── services/               # Web Crypto AES/RSA, Pinata/Kubo IPFS, EIP-712, PDF/QR certificate
+│   │   └── .env.example                # Network (local/sepolia) and Pinata JWT/gateway template
+│   ├── scripts/                        # Local/Sepolia deployment, ABI sync, and IPFS CORS scripts
 │   ├── test/
 │   │   ├── unit/                       # Per-contract unit tests and ERC-2222 math invariants
 │   │   ├── security/                   # Reentrancy and forced-ETH resilience tests
 │   │   └── integration/                # End-to-end lifecycle scenarios (Riad de Fes 50 ETH)
-│   ├── hardhat.config.ts               # Solidity 0.8.24, EVM shanghai, localhost network, TypeChain config
+│   ├── .env.example                    # Optional Sepolia RPC, deployer key, and Etherscan key template
+│   ├── hardhat.config.ts               # Solidity 0.8.24, EVM shanghai, localhost & sepolia networks, TypeChain
 │   ├── package.json                    # Dependencies and npm workflow scripts
 │   └── tsconfig.json                   # TypeScript compiler configuration
 ├── docs/
@@ -242,6 +253,7 @@ Final-Project/
 │   ├── conception.md                   # Detailed technical architecture, math proofs, and trade-offs (French)
 │   └── design.en.md                    # Detailed technical architecture, math proofs, and trade-offs (English)
 ├── Projet_Financement_participatif.pdf # Original academic project specification
+├── start.sh                            # One-command local Hardhat + deploy + Vite dev stack launcher
 ├── README.md                           # Project overview, architecture, and usage guide (English)
 └── README.fr.md                        # Project overview, architecture, and usage guide (French)
 ```
@@ -298,11 +310,29 @@ npm run node
 
 ### 4. Deploy the Protocol Locally
 
-In a separate terminal inside `code-base/`, deploy the contract suite to the running local node:
+In a separate terminal inside `code-base/`, deploy the contract suite to the running local node (automatically updating `frontend/src/config/deployments.local.json`):
 
 ```bash
 npm run deploy:local
 ```
+
+### 5. Configure Pinata IPFS and Start the Frontend
+
+Copy `code-base/frontend/.env.example` to `code-base/frontend/.env.local`, set `VITE_PINATA_JWT` (and optionally `VITE_PINATA_GATEWAY`), then start the React dApp:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Alternatively, launch the entire local stack (Hardhat node + local deployment + Vite frontend) in a single command from the repository root:
+
+```bash
+./start.sh
+```
+
+> For Sepolia testnet deployment, copy `code-base/.env.example` to `code-base/.env`, fill in `SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY`, run `npm run deploy:sepolia` in `code-base/`, and set `VITE_NETWORK=sepolia` in `code-base/frontend/.env.local`.
 
 ---
 
