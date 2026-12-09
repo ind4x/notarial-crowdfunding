@@ -2,16 +2,19 @@ import { useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import {
   AlertTriangle,
+  Check,
+  Copy,
   HardDrive,
+  HelpCircle,
   LogOut,
   Menu,
-  Scale,
   Wallet,
   X,
 } from "lucide-react";
 import { useWeb3Wallet } from "../contexts/Web3WalletContext";
 import { useIdentityAndKeys } from "../contexts/IdentityAndKeysContext";
-import { shortenAddress } from "../config/contracts";
+import { formatEth, shortenAddress } from "../config/contracts";
+import { ActeChainLogo } from "./ActeChainLogo";
 import { LocalTimeDevTools } from "./LocalTimeDevTools";
 
 interface NavItem {
@@ -23,10 +26,13 @@ interface NavItem {
 export function AppShell({ children }: { children: ReactNode }) {
   const {
     account,
+    ethBalanceWei,
     chainId,
+    config,
     isConnected,
     isWrongNetwork,
     kuboOnline,
+    ipfsProvider,
     connectWallet,
     disconnectWallet,
     switchToLocalNetwork,
@@ -34,22 +40,30 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const { isIssuer, isNotary, isInvestor, isVerified } = useIdentityAndKeys();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [copiedAddr, setCopiedAddr] = useState(false);
+
+  function handleCopyAddress() {
+    if (!account) return;
+    navigator.clipboard?.writeText(account).catch(() => {});
+    setCopiedAddr(true);
+    window.setTimeout(() => setCopiedAddr(false), 1600);
+  }
 
   const navItems: NavItem[] = [
     { to: "/", label: "Catalogue", end: true },
-    { to: "/market", label: "Marche Secondaire" },
-    { to: "/verify", label: "Verifier un Acte" },
+    { to: "/market", label: "Marche" },
+    { to: "/verify", label: "Verification" },
   ];
 
   if (isConnected) {
-    navItems.push({ to: "/portfolio", label: "Mon Portefeuille" });
+    navItems.push({ to: "/portfolio", label: "Portefeuille" });
     if (isIssuer) {
-      navItems.push({ to: "/create", label: "Creer une Campagne" });
+      navItems.push({ to: "/issuer/new", label: "Nouvelle campagne" });
     }
     if (isNotary) {
-      navItems.push({ to: "/notary", label: "Console Notariale" });
+      navItems.push({ to: "/notary", label: "Notaire" });
     }
-    navItems.push({ to: "/onboarding", label: "Identite KYC" });
+    navItems.push({ to: "/onboarding", label: "KYC" });
   }
 
   const roleSummary = isNotary
@@ -64,25 +78,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
-      <header className="sticky top-0 z-40 border-b border-slate-ink/10 bg-canvas/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-6">
+      <header className="sticky top-0 z-40 border-b border-slate-ink/10 bg-surface/95 backdrop-blur-sm">
+        <div className="flex h-[72px] w-full items-center justify-between gap-6 px-4 sm:px-6 lg:px-10 xl:px-12">
+          {/* Left: Brand mark + Primary navigation */}
+          <div className="flex min-w-0 items-center gap-6 lg:gap-8">
             <Link
               to="/"
-              className="group flex items-center gap-2.5 focus-visible:rounded-[8px]"
+              className="group shrink-0 focus-visible:rounded-[8px]"
+              aria-label="ActeChain — Accueil"
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-slate-ink text-canvas transition-colors duration-150 group-hover:bg-ink">
-                <Scale className="size-4" strokeWidth={1.75} />
-              </span>
-              <span className="flex flex-col leading-tight">
-                <span className="font-display text-xl tracking-tight text-ink">
-                  ActeChain
-                </span>
-                <span className="text-[11px] font-medium text-ink-muted">
-                  Registre Notarial
-                </span>
-              </span>
+              <ActeChainLogo />
             </Link>
+
+            <span
+              className="hidden h-7 w-px shrink-0 bg-slate-ink/12 lg:block"
+              aria-hidden="true"
+            />
 
             <nav
               className="hidden items-center gap-1 lg:flex"
@@ -94,10 +105,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `relative rounded-[8px] px-3 py-2 text-sm transition-colors duration-150 ${
+                    `relative inline-flex h-10 items-center whitespace-nowrap rounded-[8px] px-3.5 text-sm transition-colors duration-150 ${
                       isActive
-                        ? "font-semibold text-ink"
-                        : "font-medium text-ink-muted hover:bg-surface-muted/70 hover:text-ink"
+                        ? "bg-slate-ink/8 font-semibold text-slate-ink"
+                        : "font-medium text-ink-muted hover:bg-surface-muted/80 hover:text-ink"
                     }`
                   }
                 >
@@ -106,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <span>{item.label}</span>
                       {isActive && (
                         <span
-                          className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-sienna"
+                          className="absolute right-3.5 bottom-1 left-3.5 h-[2px] rounded-full bg-ivory"
                           aria-hidden="true"
                         />
                       )}
@@ -117,47 +128,87 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          {/* Right: Node status + Wallet controls */}
+          <div className="flex shrink-0 items-center gap-2.5">
             <div
-              className="hidden items-center gap-1.5 rounded-[10px] bg-surface-muted/80 px-2.5 py-1.5 text-xs text-ink-muted sm:inline-flex"
+              className="hidden h-9 items-center gap-2 rounded-[8px] bg-canvas px-3 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 md:inline-flex"
+              title={`Reseau cible : Chain ID ${config.chainId}`}
+            >
+              <span
+                className={`size-2 shrink-0 rounded-full ${
+                  isWrongNetwork ? "bg-carmine" : "bg-slate-ink"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="whitespace-nowrap">
+                {config.chainId === 11155111
+                  ? "Sepolia"
+                  : config.chainId === 31337
+                    ? "Local 31337"
+                    : `Chain ${config.chainId}`}
+              </span>
+            </div>
+
+            <div
+              className="hidden h-9 items-center gap-2 rounded-[8px] bg-canvas px-3 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 sm:inline-flex"
               title={
-                kuboOnline
-                  ? "Noeud local IPFS Kubo operationnel"
-                  : "IPFS Kubo hors ligne — mode cache local actif"
+                ipfsProvider === "pinata"
+                  ? "Stockage IPFS Pinata Cloud operationnel"
+                  : ipfsProvider === "kubo"
+                    ? "Noeud local IPFS Kubo operationnel"
+                    : "IPFS hors ligne — mode cache local actif"
               }
             >
-              <HardDrive className="size-3.5" strokeWidth={1.75} />
+              <HardDrive className="size-3.5 shrink-0" strokeWidth={1.75} />
               <span
-                className={`size-2 rounded-full ${
+                className={`size-2 shrink-0 rounded-full ${
                   kuboOnline ? "bg-olive" : "bg-sienna"
                 }`}
                 aria-hidden="true"
               />
-              <span className="hidden xl:inline">
-                {kuboOnline ? "Kubo" : "Local"}
+              <span className="hidden whitespace-nowrap xl:inline">
+                {ipfsProvider === "pinata"
+                  ? "IPFS Pinata"
+                  : ipfsProvider === "kubo"
+                    ? "IPFS Kubo"
+                    : "Cache local"}
               </span>
             </div>
+
+            <Link
+              to="/aide"
+              className="btn-tactile hidden h-9 items-center gap-1.5 rounded-[8px] bg-canvas px-3 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 hover:bg-surface-muted hover:text-ink sm:inline-flex"
+              title="Guide d'utilisation et diagnostic du compte"
+            >
+              <HelpCircle className="size-3.5 shrink-0 text-slate-ink" strokeWidth={1.75} />
+              <span className="whitespace-nowrap">Guide</span>
+            </Link>
 
             {isConnected && isWrongNetwork && (
               <button
                 type="button"
                 onClick={() => void switchToLocalNetwork()}
-                className="btn-tactile inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-carmine/12 px-3 py-2 text-xs font-semibold text-carmine hover:bg-carmine/20"
+                className="btn-tactile inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] bg-carmine/12 px-3.5 text-xs font-semibold text-carmine hover:bg-carmine/20"
               >
-                <AlertTriangle className="size-4" strokeWidth={1.75} />
+                <AlertTriangle className="size-4 shrink-0" strokeWidth={1.75} />
                 <span className="hidden sm:inline">Reseau incorrect</span>
               </button>
             )}
 
             {isConnected && account ? (
-              <div className="flex items-center gap-1 rounded-[12px] bg-surface p-1 shadow-deed">
+              <div className="flex items-center gap-1 rounded-[12px] bg-canvas p-1 ring-1 ring-slate-ink/12">
+                {ethBalanceWei !== null && (
+                  <span className="tabular hidden px-2 text-xs font-semibold text-ink sm:inline">
+                    {formatEth(ethBalanceWei, 3)} ETH
+                  </span>
+                )}
                 <Link
                   to="/onboarding"
-                  className="inline-flex min-h-[34px] items-center gap-2 rounded-[8px] px-2.5 py-1 text-xs hover:bg-surface-muted/70"
+                  className="inline-flex h-8 items-center gap-2 rounded-[8px] px-2 text-xs transition-colors duration-150 hover:bg-surface"
                   title="Gerer mon identite et mes cles"
                 >
                   <span
-                    className={`size-2 rounded-full ${
+                    className={`size-2 shrink-0 rounded-full ${
                       isWrongNetwork ? "bg-carmine" : "bg-olive"
                     }`}
                     aria-hidden="true"
@@ -166,15 +217,28 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {shortenAddress(account)}
                   </span>
                   {roleSummary && (
-                    <span className="hidden rounded-[6px] bg-ivory/60 px-1.5 py-0.5 text-[11px] font-medium text-slate-ink sm:inline">
+                    <span className="hidden rounded-[5px] bg-slate-ink/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-ink sm:inline">
                       {roleSummary}
                     </span>
                   )}
                 </Link>
                 <button
                   type="button"
+                  onClick={handleCopyAddress}
+                  className="btn-tactile inline-flex size-8 items-center justify-center rounded-[8px] text-ink-muted hover:bg-surface hover:text-ink"
+                  aria-label="Copier l'adresse du portefeuille"
+                  title={copiedAddr ? "Adresse copiee" : "Copier l'adresse"}
+                >
+                  {copiedAddr ? (
+                    <Check className="size-3.5 text-olive" strokeWidth={2} />
+                  ) : (
+                    <Copy className="size-3.5" strokeWidth={1.75} />
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={disconnectWallet}
-                  className="btn-tactile inline-flex size-8 items-center justify-center rounded-[8px] text-ink-muted hover:bg-surface-muted hover:text-ink"
+                  className="btn-tactile inline-flex size-8 items-center justify-center rounded-[8px] text-ink-muted hover:bg-surface hover:text-ink"
                   aria-label="Deconnecter le portefeuille"
                   title="Deconnecter"
                 >
@@ -185,9 +249,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => void connectWallet()}
-                className="btn-tactile inline-flex min-h-[40px] items-center gap-2 rounded-[10px] bg-slate-ink px-4 py-2 text-sm font-medium text-canvas hover:bg-ink"
+                className="btn-tactile inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] bg-slate-ink px-4 text-sm font-medium text-canvas hover:bg-ink"
               >
-                <Wallet className="size-4" strokeWidth={1.75} />
+                <Wallet className="size-4 shrink-0" strokeWidth={1.75} />
                 <span>Connecter MetaMask</span>
               </button>
             )}
@@ -210,7 +274,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {mobileMenuOpen && (
           <nav
-            className="border-t border-slate-ink/10 bg-surface px-4 py-3 lg:hidden"
+            className="border-t border-slate-ink/10 bg-surface px-4 py-3 sm:px-6 lg:hidden"
             aria-label="Navigation mobile"
           >
             <div className="flex flex-col gap-1">
@@ -221,7 +285,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   end={item.end}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `rounded-[8px] px-3 py-2.5 text-sm ${
+                    `rounded-[8px] px-3.5 py-2.5 text-sm transition-colors duration-150 ${
                       isActive
                         ? "bg-ivory/50 font-semibold text-ink"
                         : "font-medium text-ink-muted hover:bg-surface-muted hover:text-ink"
@@ -231,21 +295,44 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {item.label}
                 </NavLink>
               ))}
+              <NavLink
+                to="/aide"
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-2 rounded-[8px] px-3.5 py-2.5 text-sm transition-colors duration-150 ${
+                    isActive
+                      ? "bg-ivory/50 font-semibold text-ink"
+                      : "font-medium text-ink-muted hover:bg-surface-muted hover:text-ink"
+                  }`
+                }
+              >
+                <HelpCircle className="size-4 shrink-0 text-slate-ink" strokeWidth={1.75} />
+                <span>Guide et aide</span>
+              </NavLink>
             </div>
           </nav>
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="w-full flex-1 px-4 py-8 sm:px-6 lg:px-10 xl:px-12">
         {children}
       </main>
 
-      <footer className="border-t border-slate-ink/10 bg-canvas">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-ink-muted sm:px-6 lg:px-8">
+      <footer className="border-t border-slate-ink/10 bg-surface/60">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-ink-muted sm:px-6 lg:px-10 xl:px-12">
           <p>ActeChain — Registre Notarial d&apos;Actes Participatifs</p>
-          <p className="tabular">
-            Protocole ERC-1155 / EIP-712 / Chiffrement AES-256-GCM
-          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              to="/aide"
+              className="inline-flex items-center gap-1.5 font-medium text-slate-ink hover:underline"
+            >
+              <HelpCircle className="size-3.5 shrink-0" strokeWidth={1.75} />
+              <span>Guide et aide</span>
+            </Link>
+            <p className="tabular">
+              Protocole ERC-1155 / EIP-712 / Chiffrement AES-256-GCM
+            </p>
+          </div>
         </div>
       </footer>
 

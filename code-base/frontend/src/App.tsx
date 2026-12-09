@@ -12,6 +12,7 @@ import { CreateCampaignPage } from "./pages/CreateCampaignPage";
 import { IssuerDashboardPage } from "./pages/IssuerDashboardPage";
 import { SecondaryMarketPage } from "./pages/SecondaryMarketPage";
 import { NotaryConsolePage } from "./pages/NotaryConsolePage";
+import { HelpGuidePage } from "./pages/HelpGuidePage";
 
 export function App() {
   return (
@@ -43,6 +44,7 @@ export function App() {
                 }
               />
               <Route path="/notary" element={<NotaryConsolePage />} />
+              <Route path="/aide" element={<HelpGuidePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AppShell>

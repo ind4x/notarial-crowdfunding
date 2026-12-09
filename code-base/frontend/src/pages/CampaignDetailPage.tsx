@@ -11,6 +11,7 @@ import {
   Clock,
   Coins,
   Copy,
+  ExternalLink,
   Gavel,
   Loader2,
   Lock,
@@ -26,6 +27,7 @@ import {
 import {
   decodeContractError,
   formatEth,
+  getExplorerTxUrl,
   parseEthToWei,
   shortenAddress,
 } from "../config/contracts";
@@ -37,6 +39,7 @@ import { EncryptedDocumentViewer } from "../components/EncryptedDocumentViewer";
 import { MilestoneTimeline } from "../components/MilestoneTimeline";
 import { DetailPanelSkeleton } from "../components/Skeleton";
 import { CampaignStatusPill } from "../components/StatusPill";
+import { TransactionStepper } from "../components/TransactionStepper";
 import {
   CampaignState,
   MilestoneStatus,
@@ -254,6 +257,8 @@ export function CampaignDetailPage() {
 
   // Copy feedback
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<"overview" | "documents" | "milestones" | "dispute">("overview");
+  const [investStep, setInvestStep] = useState<0 | 1 | 2>(0);
 
   const validAddress = useMemo(() => {
     if (!rawAddress || !Web3.utils.isAddress(rawAddress)) return null;
@@ -588,41 +593,47 @@ export function CampaignDetailPage() {
     e.preventDefault();
     if (!detail || !account || !investmentPreview.valid) return;
 
-    await runTxAction(
-      "invest",
-      `Souscription confirmee (${investmentPreview.shares.toString()} part${
-        investmentPreview.shares > 1n ? "s" : ""
-      })`,
-      async () => {
-        const campaignRead = getCampaignContract(detail.address, false);
-        const nonceRaw = (await campaignRead.methods
-          .nonces(account)
-          .call()) as bigint | string | number;
-        const nonce = BigInt(nonceRaw);
-        const sigDeadline = BigInt(
-          Math.max(effectiveNow, Math.floor(Date.now() / 1000)) + 3600
-        );
+    setInvestStep(1);
+    try {
+      await runTxAction(
+        "invest",
+        `Souscription confirmee (${investmentPreview.shares.toString()} part${
+          investmentPreview.shares > 1n ? "s" : ""
+        })`,
+        async () => {
+          const campaignRead = getCampaignContract(detail.address, false);
+          const nonceRaw = (await campaignRead.methods
+            .nonces(account)
+            .call()) as bigint | string | number;
+          const nonce = BigInt(nonceRaw);
+          const sigDeadline = BigInt(
+            Math.max(effectiveNow, Math.floor(Date.now() / 1000)) + 3600
+          );
 
-        const signature = await signInvestmentConsent({
-          chainId: config.chainId,
-          campaignAddress: detail.address,
-          campaignId: detail.campaignId,
-          investor: account,
-          legalDocCid: detail.legalDocCid,
-          amountWei: investmentPreview.amountWei,
-          nonce,
-          sigDeadline,
-        });
-
-        const campaignWrite = getCampaignContract(detail.address, true);
-        return campaignWrite.methods
-          .invest(detail.legalDocCid, sigDeadline.toString(), signature)
-          .send({
-            from: account,
-            value: investmentPreview.amountWei.toString(),
+          const signature = await signInvestmentConsent({
+            chainId: config.chainId,
+            campaignAddress: detail.address,
+            campaignId: detail.campaignId,
+            investor: account,
+            legalDocCid: detail.legalDocCid,
+            amountWei: investmentPreview.amountWei,
+            nonce,
+            sigDeadline,
           });
-      }
-    );
+
+          setInvestStep(2);
+          const campaignWrite = getCampaignContract(detail.address, true);
+          return campaignWrite.methods
+            .invest(detail.legalDocCid, sigDeadline.toString(), signature)
+            .send({
+              from: account,
+              value: investmentPreview.amountWei.toString(),
+            });
+        }
+      );
+    } finally {
+      setInvestStep(0);
+    }
   }
 
   function handleStepShares(delta: number) {
@@ -941,9 +952,22 @@ export function CampaignDetailPage() {
             <span className="font-medium">{txSuccess.label}</span>
           </div>
           {txSuccess.hash && (
-            <span className="font-mono text-xs text-ink">
-              Tx : {shortenAddress(txSuccess.hash, 10, 8)}
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono text-xs text-ink">
+                Tx : {shortenAddress(txSuccess.hash, 10, 8)}
+              </span>
+              {getExplorerTxUrl(config.chainId, txSuccess.hash) && (
+                <a
+                  href={getExplorerTxUrl(config.chainId, txSuccess.hash)!}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-ink hover:underline"
+                >
+                  <span>Etherscan</span>
+                  <ExternalLink className="size-3.5" strokeWidth={1.75} />
+                </a>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -961,8 +985,49 @@ export function CampaignDetailPage() {
       {/* Asymmetric 60/40 workspace */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* LEFT COLUMN (60%) */}
-        <div className="space-y-6 lg:col-span-7">
+        <div className="space-y-5 lg:col-span-7">
+          {/* Focused section tabs */}
+          <nav
+            aria-label="Sections de l'acte"
+            className="flex flex-wrap items-center gap-1.5 rounded-[12px] bg-surface p-1.5 shadow-deed"
+          >
+            {(
+              [
+                { id: "overview" as const, label: "Apercu de l'acte" },
+                { id: "documents" as const, label: "Dossier chiffre (IPFS)" },
+                {
+                  id: "milestones" as const,
+                  label: `Jalons & Votes (${detail.milestones.length})`,
+                },
+                ...(detail.state === CampaignState.EnLitige
+                  ? [{ id: "dispute" as const, label: "Litige actif" }]
+                  : []),
+              ]
+            ).map((tab) => {
+              const active = detailTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setDetailTab(tab.id)}
+                  className={`btn-tactile inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? tab.id === "dispute"
+                        ? "bg-carmine text-white"
+                        : "bg-slate-ink text-white"
+                      : tab.id === "dispute"
+                        ? "bg-carmine/10 text-carmine hover:bg-carmine/15"
+                        : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
           {/* Immutable on-chain deed summary */}
+          {detailTab === "overview" && (
           <section className="rounded-[16px] bg-surface p-6 shadow-deed">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
@@ -1179,17 +1244,20 @@ export function CampaignDetailPage() {
               </div>
             </div>
           </section>
+          )}
 
           {/* Encrypted Legal Document Viewer */}
+          {detailTab === "documents" && (
           <EncryptedDocumentViewer
             legalDocCid={detail.legalDocCid}
             wrappedKeyHex={userState.wrappedKeyHex}
             canAccess={canAccessDocs}
             onRequestAccessHint="Le porteur ou le notaire doit accorder l'acces via grantDocumentAccess apres votre verification KYC pour deposer votre cle AES enveloppee."
           />
+          )}
 
           {/* Dispute Arbitration / Investor Default Supermajority Panel (when EnLitige) */}
-          {detail.state === CampaignState.EnLitige && (
+          {detailTab === "dispute" && detail.state === CampaignState.EnLitige && (
             <section className="rounded-[16px] bg-surface p-6 shadow-deed ring-1 ring-carmine/25">
               <div className="flex items-start gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-carmine/12 text-carmine">
@@ -1300,6 +1368,7 @@ export function CampaignDetailPage() {
           )}
 
           {/* Milestones & Governance */}
+          {detailTab === "milestones" && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-2xl text-ink">
@@ -1501,10 +1570,11 @@ export function CampaignDetailPage() {
               }}
             />
           </section>
+          )}
         </div>
 
         {/* RIGHT COLUMN (40% sticky action rail) */}
-        <aside className="space-y-5 lg:sticky lg:top-6 lg:col-span-5">
+        <aside className="space-y-5 lg:sticky lg:top-[92px] lg:col-span-5">
           {/* STATE: ACTIVE */}
           {detail.state === CampaignState.Active && (
             <>
@@ -1662,6 +1732,25 @@ export function CampaignDetailPage() {
                         </span>
                       </div>
                     </div>
+
+                    {busyAction === "invest" && investStep > 0 && (
+                      <TransactionStepper
+                        title="Progression de la souscription"
+                        chainId={config.chainId}
+                        steps={[
+                          {
+                            label: "1. Signature EIP-712 (0 gaz)",
+                            detail: "Confirmez l'acte dans MetaMask",
+                            state: investStep === 1 ? "active" : "done",
+                          },
+                          {
+                            label: "2. Envoi ETH sur la blockchain",
+                            detail: "Confirmation du sequestre on-chain",
+                            state: investStep === 2 ? "active" : "pending",
+                          },
+                        ]}
+                      />
+                    )}
 
                     <button
                       type="submit"

@@ -24,6 +24,7 @@ import { CampaignStatusPill } from "../components/StatusPill";
 import {
   decodeContractError,
   formatEth,
+  getExplorerTxUrl,
   parseEthToWei,
   shortenAddress,
 } from "../config/contracts";
@@ -31,6 +32,7 @@ import { useIdentityAndKeys } from "../contexts/IdentityAndKeysContext";
 import { useWeb3Wallet } from "../contexts/Web3WalletContext";
 import { signShareTransferAgreement } from "../services/eip712Signer.service";
 import { fetchJsonFromIpfs } from "../services/ipfsKubo.service";
+import { TransactionStepper } from "../components/TransactionStepper";
 import {
   CampaignState,
   type CampaignStateValue,
@@ -124,6 +126,7 @@ export function SecondaryMarketPage() {
   // Buying flow
   const [buyingTarget, setBuyingTarget] = useState<EnrichedListing | null>(null);
   const [buyingBusy, setBuyingBusy] = useState(false);
+  const [buyStep, setBuyStep] = useState<0 | 1 | 2>(0);
 
   // Cancel / Withdraw
   const [cancellingId, setCancellingId] = useState<bigint | null>(null);
@@ -430,6 +433,7 @@ export function SecondaryMarketPage() {
     }
 
     setBuyingBusy(true);
+    setBuyStep(1);
     setActionError(null);
     setActionSuccess(null);
 
@@ -453,6 +457,7 @@ export function SecondaryMarketPage() {
         sigDeadline,
       });
 
+      setBuyStep(2);
       const marketWrite = getSecondaryMarket(true);
       const receipt = await marketWrite.methods
         .buyShares(
@@ -475,6 +480,7 @@ export function SecondaryMarketPage() {
       setActionError(decodeContractError(err));
     } finally {
       setBuyingBusy(false);
+      setBuyStep(0);
     }
   }
 
@@ -609,9 +615,21 @@ export function SecondaryMarketPage() {
             <div className="min-w-0">
               <p className="font-medium text-ink">{actionSuccess.message}</p>
               {actionSuccess.txHash && (
-                <p className="mt-1 break-all font-mono text-xs text-ink-muted">
-                  Tx : {actionSuccess.txHash}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-mono text-ink-muted">
+                    Tx : {shortenAddress(actionSuccess.txHash, 10, 8)}
+                  </span>
+                  {getExplorerTxUrl(config.chainId, actionSuccess.txHash) && (
+                    <a
+                      href={getExplorerTxUrl(config.chainId, actionSuccess.txHash)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-slate-ink hover:underline"
+                    >
+                      Voir sur Etherscan
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -672,6 +690,27 @@ export function SecondaryMarketPage() {
               </dd>
             </div>
           </dl>
+
+          {buyingBusy && buyStep > 0 && (
+            <div className="mt-4">
+              <TransactionStepper
+                title="Progression de la cession P2P"
+                chainId={config.chainId}
+                steps={[
+                  {
+                    label: "1. Signature avenant EIP-712 (0 gaz)",
+                    detail: "Adhesion au legalDocCid dans MetaMask",
+                    state: buyStep === 1 ? "active" : "done",
+                  },
+                  {
+                    label: "2. Echange atomique parts contre ETH",
+                    detail: "Reglement SecondaryMarket.buyShares",
+                    state: buyStep === 2 ? "active" : "pending",
+                  },
+                ]}
+              />
+            </div>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             {!isConnected ? (

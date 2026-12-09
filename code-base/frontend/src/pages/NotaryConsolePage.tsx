@@ -43,10 +43,18 @@ import {
 } from "../types/protocol";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const DEFAULT_ADMIN_ROLE =
+  "0x0000000000000000000000000000000000000000000000000000000000000000";
 const ROLE_MASK_INVESTOR = 1;
 const ROLE_MASK_ISSUER = 2;
 
-type NotaryTab = "kyc_queue" | "lifecycle" | "disputes";
+type NotaryTab = "kyc_queue" | "lifecycle" | "disputes" | "admin_notaries";
+
+interface ActiveNotaryRow {
+  address: string;
+  pubKeyBytes: number;
+  isSelf: boolean;
+}
 
 interface RawIdentityTuple {
   status?: bigint | number | string;
@@ -158,6 +166,7 @@ function formatRoleMask(mask: number): string {
 function NotaryConsoleContent() {
   const {
     account,
+    config,
     getIdentityRegistry,
     getCampaignFactory,
     getCampaignContract,
@@ -171,6 +180,13 @@ function NotaryConsoleContent() {
   const [knownAccounts, setKnownAccounts] = useState<RegistryAccountRow[]>([]);
   const [disputedCampaigns, setDisputedCampaigns] = useState<DisputedCampaignItem[]>([]);
   const [totalCampaignsCount, setTotalCampaignsCount] = useState(0);
+
+  // Tab 4: Admin — Notary college management (DEFAULT_ADMIN_ROLE only)
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [notaryRoleHash, setNotaryRoleHash] = useState<string>("");
+  const [activeNotaries, setActiveNotaries] = useState<ActiveNotaryRow[]>([]);
+  const [newNotaryAddress, setNewNotaryAddress] = useState("");
+  const [notaryAdminBusy, setNotaryAdminBusy] = useState<string | null>(null);
 
   // Tab 1: Verification form + Salted Hash Calculator
   const [verifyAddress, setVerifyAddress] = useState("");
@@ -224,17 +240,73 @@ function NotaryConsoleContent() {
       const registry = getIdentityRegistry(false);
       const factory = getCampaignFactory(false);
 
-      const [reqEvents, verEvents, campaignsCountRaw] = await Promise.all([
+      const eventStartBlock = config.deployBlock ?? 0;
+      const [
+        reqEvents,
+        verEvents,
+        roleGrantedEvents,
+        campaignsCountRaw,
+        notaryRoleRaw,
+        adminCheckRaw,
+      ] = await Promise.all([
         (registry as unknown as PastEventsReader).getPastEvents("IdentityRequested", {
-          fromBlock: 0,
+          fromBlock: eventStartBlock,
           toBlock: "latest",
         }),
         (registry as unknown as PastEventsReader).getPastEvents("IdentityVerified", {
-          fromBlock: 0,
+          fromBlock: eventStartBlock,
+          toBlock: "latest",
+        }),
+        (registry as unknown as PastEventsReader).getPastEvents("RoleGranted", {
+          fromBlock: eventStartBlock,
           toBlock: "latest",
         }),
         factory.methods.getCampaignsCount().call(),
+        registry.methods.NOTARY_ROLE().call(),
+        account
+          ? registry.methods.hasRole(DEFAULT_ADMIN_ROLE, account).call()
+          : Promise.resolve(false),
       ]);
+
+      const resolvedNotaryRole = String(notaryRoleRaw ?? "");
+      setNotaryRoleHash(resolvedNotaryRole);
+      setIsAdmin(Boolean(adminCheckRaw));
+
+      const notaryCandidates = new Set<string>();
+      if (account) {
+        notaryCandidates.add(Web3.utils.toChecksumAddress(account));
+      }
+      for (const ev of roleGrantedEvents) {
+        if (!isEventLog(ev)) continue;
+        const roleVal = String(ev.returnValues?.role ?? "").toLowerCase();
+        const addr = ev.returnValues?.account;
+        if (
+          roleVal === resolvedNotaryRole.toLowerCase() &&
+          typeof addr === "string" &&
+          Web3.utils.isAddress(addr)
+        ) {
+          notaryCandidates.add(Web3.utils.toChecksumAddress(addr));
+        }
+      }
+
+      const notaryChecks = await Promise.all(
+        Array.from(notaryCandidates).map(async (addr): Promise<ActiveNotaryRow | null> => {
+          const [stillNotary, rawId] = await Promise.all([
+            registry.methods.isNotary(addr).call(),
+            registry.methods.getIdentity(addr).call() as Promise<RawIdentityTuple>,
+          ]);
+          if (!stillNotary) return null;
+          const pubHex = String(rawId.encryptionPublicKey ?? rawId[5] ?? "0x");
+          return {
+            address: addr,
+            pubKeyBytes: hexByteLength(pubHex),
+            isSelf: Boolean(account && addr.toLowerCase() === account.toLowerCase()),
+          };
+        })
+      );
+      setActiveNotaries(
+        notaryChecks.filter((n): n is ActiveNotaryRow => n !== null)
+      );
 
       const addressSet = new Set<string>();
       for (const ev of [...reqEvents, ...verEvents]) {
@@ -310,7 +382,7 @@ function NotaryConsoleContent() {
             c.methods.defaultConfirmVotes().call(),
             account ? c.methods.getWrappedDocumentKey(account).call() : Promise.resolve("0x"),
             (c as unknown as PastEventsReader).getPastEvents("DisputeInitiated", {
-              fromBlock: 0,
+              fromBlock: eventStartBlock,
               toBlock: "latest",
             }),
           ]);
@@ -377,7 +449,7 @@ function NotaryConsoleContent() {
     } finally {
       setLoading(false);
     }
-  }, [account, getCampaignContract, getCampaignFactory, getIdentityRegistry]);
+  }, [account, config.deployBlock, getCampaignContract, getCampaignFactory, getIdentityRegistry]);
 
   useEffect(() => {
     void loadConsoleData();
@@ -660,6 +732,77 @@ function NotaryConsoleContent() {
     }
   }
 
+  async function handleGrantNotaryRole(e: FormEvent) {
+    e.preventDefault();
+    if (!account || !isAdmin || !notaryRoleHash) return;
+
+    const trimmed = newNotaryAddress.trim();
+    if (!Web3.utils.isAddress(trimmed)) {
+      setActionError("Adresse Ethereum invalide pour le nouveau notaire.");
+      return;
+    }
+
+    const checksum = Web3.utils.toChecksumAddress(trimmed);
+    if (activeNotaries.some((n) => n.address.toLowerCase() === checksum.toLowerCase())) {
+      setActionError("Cette adresse detient deja NOTARY_ROLE sur IdentityRegistry.");
+      return;
+    }
+
+    setNotaryAdminBusy("grant");
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      const registryWrite = getIdentityRegistry(true);
+      const receipt = await registryWrite.methods
+        .grantRole(notaryRoleHash, checksum)
+        .send({ from: account });
+
+      setNewNotaryAddress("");
+      setActionSuccess({
+        message: `Role NOTARY_ROLE attribue a ${shortenAddress(checksum)}.`,
+        txHash: String(receipt.transactionHash ?? ""),
+      });
+      await Promise.all([loadConsoleData(), refreshChainMeta()]);
+    } catch (err) {
+      setActionError(decodeContractError(err));
+    } finally {
+      setNotaryAdminBusy(null);
+    }
+  }
+
+  async function handleRevokeNotaryRole(targetAddress: string) {
+    if (!account || !isAdmin || !notaryRoleHash) return;
+
+    if (activeNotaries.length <= 1) {
+      setActionError(
+        "Impossible de revoquer le dernier notaire actif du registre. Nommez un autre notaire avant."
+      );
+      return;
+    }
+
+    setNotaryAdminBusy(targetAddress);
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      const registryWrite = getIdentityRegistry(true);
+      const receipt = await registryWrite.methods
+        .revokeRole(notaryRoleHash, targetAddress)
+        .send({ from: account });
+
+      setActionSuccess({
+        message: `Role NOTARY_ROLE revoque pour ${shortenAddress(targetAddress)}.`,
+        txHash: String(receipt.transactionHash ?? ""),
+      });
+      await Promise.all([loadConsoleData(), refreshChainMeta()]);
+    } catch (err) {
+      setActionError(decodeContractError(err));
+    } finally {
+      setNotaryAdminBusy(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -685,7 +828,11 @@ function NotaryConsoleContent() {
       </div>
 
       {/* Metrics & Navigation Tabs */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div
+        className={`grid grid-cols-1 gap-3 ${
+          isAdmin ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+        }`}
+      >
         {[
           {
             id: "kyc_queue" as NotaryTab,
@@ -708,6 +855,17 @@ function NotaryConsoleContent() {
             detail: `en litige sur ${totalCampaignsCount} campagnes`,
             icon: Gavel,
           },
+          ...(isAdmin
+            ? [
+                {
+                  id: "admin_notaries" as NotaryTab,
+                  title: "College Notarial (Admin)",
+                  count: activeNotaries.length,
+                  detail: "notaires assermentes actifs",
+                  icon: Scale,
+                },
+              ]
+            : []),
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -1242,15 +1400,19 @@ function NotaryConsoleContent() {
           {loading ? (
             <DetailPanelSkeleton />
           ) : disputedCampaigns.length === 0 ? (
-            <div className="rounded-[16px] bg-surface p-8 text-center shadow-deed">
-              <Scale className="mx-auto size-8 text-olive" strokeWidth={1.75} />
-              <h2 className="mt-3 font-display text-2xl text-ink">
-                Aucun litige ouvert
-              </h2>
-              <p className="mt-1 text-sm text-ink-muted">
-                Aucune des {totalCampaignsCount} campagnes enregistrees sur CampaignFactory
-                n&apos;est actuellement en etat En litige.
-              </p>
+            <div className="flex items-start gap-4 rounded-[16px] bg-surface p-6 shadow-deed">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-olive/12 text-olive">
+                <Scale className="size-5" strokeWidth={1.75} />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl text-ink">
+                  Aucun litige ouvert
+                </h2>
+                <p className="mt-1 text-sm text-ink-muted">
+                  Aucune des {totalCampaignsCount} campagnes enregistrees sur CampaignFactory
+                  n&apos;est actuellement en etat En litige.
+                </p>
+              </div>
             </div>
           ) : (
             disputedCampaigns.map((dispute) => {
@@ -1525,6 +1687,137 @@ function NotaryConsoleContent() {
               );
             })
           )}
+        </section>
+      )}
+
+      {/* TAB 4: Admin — Notary College Management (DEFAULT_ADMIN_ROLE) */}
+      {activeTab === "admin_notaries" && isAdmin && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={(e) => void handleGrantNotaryRole(e)}
+            className="rounded-[16px] bg-surface p-6 shadow-deed lg:col-span-5"
+          >
+            <h2 className="font-display text-2xl text-ink">
+              Nommer un notaire
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+              Action reservee au titulaire de{" "}
+              <span className="font-mono text-ink">DEFAULT_ADMIN_ROLE</span>.
+              Octroie <span className="font-mono text-ink">NOTARY_ROLE</span> sur{" "}
+              <span className="font-mono text-ink">IdentityRegistry</span>.
+            </p>
+
+            <div className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="new-notary-addr"
+                  className="block text-xs font-medium text-ink"
+                >
+                  Adresse Ethereum du notaire
+                </label>
+                <input
+                  id="new-notary-addr"
+                  type="text"
+                  value={newNotaryAddress}
+                  onChange={(e) => setNewNotaryAddress(e.target.value)}
+                  placeholder="0x..."
+                  className="mt-1.5 w-full rounded-[10px] border border-slate-ink/15 bg-canvas px-3.5 py-2.5 font-mono text-xs text-ink placeholder:text-ink-muted/60"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={notaryAdminBusy !== null || !newNotaryAddress.trim()}
+                className="btn-tactile inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[10px] bg-slate-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink disabled:opacity-50"
+              >
+                {notaryAdminBusy === "grant" ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
+                    <span>Attribution en cours...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="size-4" strokeWidth={1.75} />
+                    <span>Accorder NOTARY_ROLE</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+
+          <div className="rounded-[16px] bg-surface p-6 shadow-deed lg:col-span-7">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-2xl text-ink">
+                  Notaires assermentes actifs
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Chaque notaire doit publier sa cle RSA-OAEP sur /onboarding pour
+                  pouvoir dechiffrer les dossiers de campagne.
+                </p>
+              </div>
+              <span className="tabular rounded-full bg-slate-ink/10 px-2.5 py-1 text-xs font-semibold text-slate-ink">
+                {activeNotaries.length} actif{activeNotaries.length > 1 ? "s" : ""}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {activeNotaries.map((notary) => {
+                const isLastNotary = activeNotaries.length <= 1;
+                const isRevoking = notaryAdminBusy === notary.address;
+                return (
+                  <div
+                    key={notary.address}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-canvas p-3.5 ring-1 ring-slate-ink/10"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-ink">
+                          {shortenAddress(notary.address, 10, 6)}
+                        </span>
+                        {notary.isSelf && (
+                          <span className="rounded-[5px] bg-slate-ink/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-ink">
+                            Vous
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-[5px] px-1.5 py-0.5 text-[10px] font-semibold ${
+                            notary.pubKeyBytes >= 160
+                              ? "bg-olive/12 text-olive"
+                              : "bg-ivory/50 text-sienna"
+                          }`}
+                        >
+                          {notary.pubKeyBytes >= 160
+                            ? `Cle RSA (${notary.pubKeyBytes} o)`
+                            : "Cle RSA manquante"}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate font-mono text-[11px] text-ink-muted">
+                        {notary.address}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isLastNotary || notaryAdminBusy !== null}
+                      onClick={() => void handleRevokeNotaryRole(notary.address)}
+                      title={
+                        isLastNotary
+                          ? "Impossible de revoquer le dernier notaire actif"
+                          : "Revoquer NOTARY_ROLE pour cette adresse"
+                      }
+                      className="btn-tactile inline-flex min-h-[34px] items-center gap-1.5 rounded-[8px] bg-carmine/10 px-3 py-1.5 text-xs font-semibold text-carmine hover:bg-carmine/15 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {isRevoking ? (
+                        <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />
+                      ) : null}
+                      <span>Revoquer</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </section>
       )}
     </div>
