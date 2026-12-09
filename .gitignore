@@ -12,10 +12,13 @@ code-base/coverage.json
 dist/
 *.log
 npm-debug.log*
+*.tsbuildinfo
 
 # Environment & local secrets
 .env
 .env.local
+.env.*.local
+.key/
 
 # OS & editor files
 .DS_Store
