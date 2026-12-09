@@ -304,7 +304,7 @@ function PortfolioContent() {
       try {
         const campaignRead = getCampaignContract(holding.campaignAddress, false);
         const events = await campaignRead.getPastEvents("allEvents", {
-          fromBlock: 0,
+          fromBlock: config.deployBlock ?? 0,
           toBlock: "latest",
         });
         if (Array.isArray(events)) {
@@ -464,18 +464,22 @@ function PortfolioContent() {
         )}
 
         {!loading && !loadError && holdings.length === 0 && (
-          <div className="mt-6 rounded-[10px] bg-canvas p-7 text-center">
-            <div className="mx-auto flex size-11 items-center justify-center rounded-[10px] bg-surface text-slate-ink shadow-deed">
-              <Wallet className="size-5" strokeWidth={1.75} />
+          <div className="mt-6 flex flex-col gap-5 rounded-[10px] bg-canvas p-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-surface text-slate-ink shadow-deed">
+                <Wallet className="size-5" strokeWidth={1.75} />
+              </div>
+              <div className="max-w-xl">
+                <h3 className="font-display text-2xl text-ink">
+                  Aucune part ERC-1155 detenue pour ce portefeuille
+                </h3>
+                <p className="mt-1 text-sm text-ink-muted">
+                  Les parts sociales sont emises lors de la finalisation d&apos;une
+                  campagne financee ou acquises sur le marche secondaire P2P.
+                </p>
+              </div>
             </div>
-            <h3 className="mt-3 font-display text-2xl text-ink">
-              Aucune part ERC-1155 detenue pour ce portefeuille
-            </h3>
-            <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-muted">
-              Les parts sociales sont emises lors de la finalisation d&apos;une
-              campagne financee ou acquises sur le marche secondaire P2P.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
               <Link
                 to="/"
                 className="btn-tactile inline-flex min-h-[40px] items-center gap-2 rounded-[10px] bg-slate-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink"

@@ -30,9 +30,9 @@ import { useIdentityAndKeys } from "../contexts/IdentityAndKeysContext";
 import { useWeb3Wallet } from "../contexts/Web3WalletContext";
 import { encryptLegalBundle } from "../services/cryptoEnvelope.service";
 import { uploadJsonToIpfs } from "../services/ipfsKubo.service";
+import { TransactionStepper } from "../components/TransactionStepper";
 import type { PublicCampaignMetadata } from "../types/protocol";
 
-const CAMPAIGN_DEK_STORAGE_PREFIX = "actechain_dek_v1:";
 const DEFAULT_LOCAL_NOTARY = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const BPS_TARGET = 10_000;
 const MAX_MILESTONES = 10;
@@ -65,18 +65,6 @@ interface DeploymentResult {
 }
 
 type WizardStep = 1 | 2 | 3;
-
-function saveCampaignDekLocally(legalDocCid: string, rawDekBase64: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      `${CAMPAIGN_DEK_STORAGE_PREFIX}${legalDocCid}`,
-      rawDekBase64
-    );
-  } catch {
-    // Ignore storage quota errors in restricted contexts.
-  }
-}
 
 function tryParseWei(ethStr: string): bigint | null {
   try {
@@ -195,6 +183,7 @@ function CreateCampaignContent() {
   const [legalFiles, setLegalFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [progressStage, setProgressStage] = useState<string | null>(null);
+  const [deployStep, setDeployStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [error, setError] = useState<string | null>(null);
   const [deployed, setDeployed] = useState<DeploymentResult | null>(null);
 
@@ -468,6 +457,7 @@ function CreateCampaignContent() {
 
     setSubmitting(true);
     setError(null);
+    setDeployStep(1);
     setProgressStage("Lecture des cles publiques RSA-OAEP sur IdentityRegistry...");
 
     try {
@@ -496,20 +486,26 @@ function CreateCampaignContent() {
         );
       }
 
-      const recipients: Record<string, string> = {
-        [account.toLowerCase()]: issuerPubKeyHex,
-      };
-      if (notaryPubKeyHex !== "0x") {
-        recipients[notaryChecksum.toLowerCase()] = notaryPubKeyHex;
+      if (notaryPubKeyHex === "0x") {
+        throw new Error(
+          "Le notaire designe n'a pas encore enregistre sa cle publique RSA-OAEP sur IdentityRegistry (page /onboarding). Demandez-lui de publier sa cle avant de creer la campagne."
+        );
       }
 
+      const recipients: Record<string, string> = {
+        [account.toLowerCase()]: issuerPubKeyHex,
+        [notaryChecksum.toLowerCase()]: notaryPubKeyHex,
+      };
+
+      setDeployStep(2);
       setProgressStage("Chiffrement AES-256-GCM et enveloppement RSA-OAEP cote client...");
-      const { envelope, rawDekBase64 } = await encryptLegalBundle(
+      const { envelope } = await encryptLegalBundle(
         legalFiles,
         account,
         recipients
       );
 
+      setDeployStep(3);
       setProgressStage("Publication des metadonnees publiques et du dossier chiffre sur IPFS...");
       const publicMetadata: PublicCampaignMetadata = {
         title: title.trim(),
@@ -524,9 +520,6 @@ function CreateCampaignContent() {
         uploadJsonToIpfs(publicMetadata),
         uploadJsonToIpfs(envelope),
       ]);
-
-      // Persist raw DEK locally keyed by legalDocCid so the issuer can wrap it later for investors
-      saveCampaignDekLocally(legalDocCid, rawDekBase64);
 
       const issuerWrappedKey = envelope.wrappedKeys[account.toLowerCase()] ?? "0x";
       const notaryWrappedKey = envelope.wrappedKeys[notaryChecksum.toLowerCase()] ?? "0x";
@@ -566,6 +559,7 @@ function CreateCampaignContent() {
         designatedNotary: notaryChecksum,
       };
 
+      setDeployStep(4);
       setProgressStage(
         "Signature et deploiement du contrat InvestmentCampaign via CampaignFactory..."
       );
@@ -612,12 +606,13 @@ function CreateCampaignContent() {
     } finally {
       setSubmitting(false);
       setProgressStage(null);
+      setDeployStep(0);
     }
   }
 
   if (deployed) {
     return (
-      <section className="mx-auto max-w-3xl rounded-[16px] bg-surface p-6 shadow-deed sm:p-8">
+      <section className="max-w-3xl rounded-[16px] bg-surface p-6 shadow-deed sm:p-8">
         <div className="flex items-start gap-4">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-olive/12 text-olive">
             <CheckCircle2 className="size-6" strokeWidth={1.75} />
@@ -685,7 +680,7 @@ function CreateCampaignContent() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-ink sm:text-4xl">
@@ -1414,13 +1409,33 @@ function CreateCampaignContent() {
                 </dl>
               </div>
 
-              {progressStage && (
-                <div className="mt-4 flex items-center gap-2.5 rounded-[10px] bg-ivory/45 px-3.5 py-3 text-xs font-medium text-ink">
-                  <Loader2
-                    className="size-4 shrink-0 animate-spin text-sienna"
-                    strokeWidth={1.75}
+              {submitting && deployStep > 0 && (
+                <div className="mt-4">
+                  <TransactionStepper
+                    title="Deploiement de l'acte notarie"
+                    steps={[
+                      {
+                        label: "1. Verification cles RSA-OAEP",
+                        detail: "Porteur & Notaire sur IdentityRegistry",
+                        state: deployStep === 1 ? "active" : deployStep > 1 ? "done" : "pending",
+                      },
+                      {
+                        label: "2. Chiffrement AES-256-GCM local",
+                        detail: "Enveloppe juridique dans le navigateur",
+                        state: deployStep === 2 ? "active" : deployStep > 2 ? "done" : "pending",
+                      },
+                      {
+                        label: "3. Epinglage IPFS (Pinata / Kubo)",
+                        detail: "Generation des CIDs immuables",
+                        state: deployStep === 3 ? "active" : deployStep > 3 ? "done" : "pending",
+                      },
+                      {
+                        label: "4. Deploiement InvestmentCampaign",
+                        detail: progressStage || "Confirmation MetaMask + caution ETH",
+                        state: deployStep === 4 ? "active" : "pending",
+                      },
+                    ]}
                   />
-                  <span>{progressStage}</span>
                 </div>
               )}
 

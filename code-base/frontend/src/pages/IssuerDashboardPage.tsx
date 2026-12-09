@@ -47,7 +47,8 @@ import {
   type PublicCampaignMetadata,
 } from "../types/protocol";
 
-const CAMPAIGN_DEK_STORAGE_PREFIX = "actechain_dek_v1:";
+// Keep unwrapped AES DEKs strictly in volatile RAM for the active tab (never in localStorage).
+const inMemoryDekCache = new Map<string, string>();
 
 interface RawMilestoneTuple {
   title?: string;
@@ -108,21 +109,13 @@ interface VerifiedInvestorOption {
 }
 
 function loadCachedDek(legalDocCid: string): string | null {
-  if (typeof window === "undefined" || !legalDocCid) return null;
-  try {
-    return window.localStorage.getItem(`${CAMPAIGN_DEK_STORAGE_PREFIX}${legalDocCid}`);
-  } catch {
-    return null;
-  }
+  if (!legalDocCid) return null;
+  return inMemoryDekCache.get(legalDocCid) ?? null;
 }
 
 function cacheDekLocally(legalDocCid: string, rawDekBase64: string): void {
-  if (typeof window === "undefined" || !legalDocCid) return;
-  try {
-    window.localStorage.setItem(`${CAMPAIGN_DEK_STORAGE_PREFIX}${legalDocCid}`, rawDekBase64);
-  } catch {
-    // Ignore storage quota errors
-  }
+  if (!legalDocCid) return;
+  inMemoryDekCache.set(legalDocCid, rawDekBase64);
 }
 
 function toCampaignState(raw: unknown): CampaignStateValue {
@@ -175,6 +168,7 @@ function IssuerDashboardContent() {
   const { address } = useParams<{ address: string }>();
   const {
     account,
+    config,
     blockTimestamp,
     getCampaignContract,
     getIdentityRegistry,
@@ -308,13 +302,14 @@ function IssuerDashboardContent() {
       });
 
       // Scan verified investors & already-granted access events in parallel
+      const eventStartBlock = config.deployBlock ?? 0;
       const [verifiedEvents, accessEvents] = await Promise.allSettled([
         (registry as unknown as PastEventsReader).getPastEvents("IdentityVerified", {
-          fromBlock: 0,
+          fromBlock: eventStartBlock,
           toBlock: "latest",
         }),
         (contract as unknown as PastEventsReader).getPastEvents("DocumentAccessGranted", {
-          fromBlock: 0,
+          fromBlock: eventStartBlock,
           toBlock: "latest",
         }),
       ]);
@@ -374,7 +369,7 @@ function IssuerDashboardContent() {
     } finally {
       setLoading(false);
     }
-  }, [account, address, getCampaignContract, getIdentityRegistry]);
+  }, [account, address, config.deployBlock, getCampaignContract, getIdentityRegistry]);
 
   useEffect(() => {
     void loadCampaign();
@@ -738,7 +733,7 @@ function IssuerDashboardContent() {
 
   if (loadError || !campaign) {
     return (
-      <section className="mx-auto max-w-2xl rounded-[16px] bg-surface p-6 shadow-deed">
+      <section className="max-w-2xl rounded-[16px] bg-surface p-6 shadow-deed">
         <div className="flex items-start gap-3 text-carmine">
           <AlertTriangle className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />
           <div>
@@ -763,7 +758,7 @@ function IssuerDashboardContent() {
 
   if (!isCampaignIssuer) {
     return (
-      <section className="mx-auto max-w-2xl rounded-[16px] bg-surface p-6 shadow-deed">
+      <section className="max-w-2xl rounded-[16px] bg-surface p-6 shadow-deed">
         <div className="flex items-start gap-4">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-carmine/10 text-carmine">
             <AlertTriangle className="size-5" strokeWidth={1.75} />
