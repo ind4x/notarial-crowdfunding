@@ -54,7 +54,7 @@ const KYC_STATUS_MAP: Record<KycStatusValue, PillConfig> = {
   },
   [KycStatus.PENDING]: {
     label: "En attente KYC",
-    containerClass: "bg-ivory/60 text-sienna",
+    containerClass: "bg-ivory/22 text-sienna",
     dotClass: "bg-sienna",
   },
   [KycStatus.VERIFIED]: {
@@ -82,7 +82,7 @@ const MILESTONE_STATUS_MAP: Record<MilestoneStatusValue, PillConfig> = {
   },
   [MilestoneStatus.Submitted]: {
     label: "En vote",
-    containerClass: "bg-ivory/60 text-sienna",
+    containerClass: "bg-ivory/22 text-sienna",
     dotClass: "bg-sienna",
   },
   [MilestoneStatus.Approved]: {

@@ -2,17 +2,17 @@ import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import type { CertificatePayload } from "../types/protocol";
 
-// Sanzo Wada Palette ID 243
+// Sanzo Wada Palette ID 179 — Cobalt & Ochre
 const COLORS = {
-  canvas: [250, 249, 246] as const, // #faf9f6
-  slate: [52, 69, 76] as const, // #34454c
-  sienna: [187, 113, 37] as const, // #bb7125
-  ivory: [235, 211, 162] as const, // #ebd3a2
-  ivorySoft: [246, 239, 224] as const,
-  olive: [107, 113, 64] as const, // #6b7140
-  ink: [28, 36, 40] as const, // #1c2428
-  inkMuted: [81, 96, 104] as const, // #516068
-  rule: [216, 210, 198] as const,
+  canvas: [248, 250, 252] as const, // #f8fafc
+  slate: [28, 66, 134] as const, // #1c4286 (Deep Lyons Blue)
+  sienna: [201, 122, 43] as const, // #c97a2b (Accessible Ochre)
+  ivory: [243, 162, 87] as const, // #f3a257 (Golden Yellow)
+  ivorySoft: [240, 244, 250] as const, // #f0f4fa
+  olive: [15, 118, 110] as const, // #0f766e (Verified Teal)
+  ink: [15, 27, 51] as const, // #0f1b33
+  inkMuted: [75, 92, 122] as const, // #4b5c7a
+  rule: [203, 213, 225] as const,
 };
 
 export function buildVerificationUrl(

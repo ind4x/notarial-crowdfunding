@@ -263,12 +263,20 @@ export function CataloguePage() {
     [campaigns]
   );
 
+  const totalIssuerDeposits = useMemo(
+    () => campaigns.reduce((acc, item) => acc + item.issuerDepositBalance, 0n),
+    [campaigns]
+  );
+
   return (
     <div className="space-y-8">
-      {/* Editorial header */}
+      {/* Institutional header */}
       <header className="flex flex-col gap-5 border-b border-slate-ink/10 pb-6 md:flex-row md:items-end md:justify-between">
         <div className="max-w-2xl">
-          <h1 className="font-display text-3xl leading-tight text-ink sm:text-4xl">
+          <p className="font-mono text-[11px] font-semibold tracking-[0.08em] text-sienna uppercase">
+            Protocole ERC-1155 &middot; Consentement EIP-712 &middot; Stockage IPFS
+          </p>
+          <h1 className="mt-1.5 font-display text-3xl leading-tight text-ink sm:text-4xl">
             Registre des campagnes de financement notariees
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-ink-muted">
@@ -317,7 +325,7 @@ export function CataloguePage() {
       {!loading && !error && campaigns.length > 0 && (
         <section
           aria-label="Synthese du registre"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <div className="rounded-[16px] bg-surface p-5 shadow-deed">
             <p className="text-xs font-medium text-ink-muted">
@@ -326,13 +334,19 @@ export function CataloguePage() {
             <p className="tabular mt-2 font-display text-3xl text-ink">
               {campaigns.length}
             </p>
+            <p className="mt-1 text-xs font-medium text-slate-ink">
+              {filterCounts.EXECUTION} en execution
+            </p>
           </div>
           <div className="rounded-[16px] bg-surface p-5 shadow-deed">
             <p className="text-xs font-medium text-ink-muted">
-              Collectes en cours
+              Collectes actives
             </p>
             <p className="tabular mt-2 font-display text-3xl text-olive">
               {filterCounts.ACTIVE}
+            </p>
+            <p className="mt-1 text-xs font-medium text-ink-muted">
+              Souscription ouverte
             </p>
           </div>
           <div className="rounded-[16px] bg-surface p-5 shadow-deed">
@@ -344,6 +358,23 @@ export function CataloguePage() {
               <span className="font-sans text-base font-medium text-ink-muted">
                 ETH
               </span>
+            </p>
+            <p className="mt-1 text-xs font-medium text-sienna">
+              Sequestre isole par acte
+            </p>
+          </div>
+          <div className="rounded-[16px] bg-surface p-5 shadow-deed">
+            <p className="text-xs font-medium text-ink-muted">
+              Cautions porteurs bloquees
+            </p>
+            <p className="tabular mt-2 font-display text-3xl text-ink">
+              {formatEth(totalIssuerDeposits, 4)}{" "}
+              <span className="font-sans text-base font-medium text-ink-muted">
+                ETH
+              </span>
+            </p>
+            <p className="mt-1 text-xs font-medium text-ink-muted">
+              Garantie &ge; 5 % minimum
             </p>
           </div>
         </section>
@@ -414,7 +445,7 @@ export function CataloguePage() {
       {loading && (
         <section
           aria-label="Chargement des campagnes"
-          className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+          className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
         >
           {Array.from({ length: 6 }).map((_, index) => (
             <CampaignCardSkeleton key={index} />
@@ -424,20 +455,24 @@ export function CataloguePage() {
 
       {/* Empty state: no campaigns deployed */}
       {!loading && !error && campaigns.length === 0 && (
-        <section className="rounded-[16px] bg-surface p-8 shadow-deed">
-          <div className="mx-auto max-w-lg text-center">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-[10px] bg-surface-muted text-slate-ink">
-              <Building2 className="size-6" strokeWidth={1.75} />
+        <section className="rounded-[16px] bg-surface p-6 shadow-deed sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-surface-muted text-slate-ink">
+                <Building2 className="size-6" strokeWidth={1.75} />
+              </div>
+              <div className="max-w-2xl">
+                <h2 className="font-display text-2xl text-ink">
+                  Aucune campagne n&apos;est encore deployee sur ce registre
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                  Pour initier une premiere collecte, verifiez un compte porteur de
+                  projet dans le registre KYC puis deployez une campagne depuis
+                  l&apos;assistant de creation.
+                </p>
+              </div>
             </div>
-            <h2 className="mt-4 font-display text-2xl text-ink">
-              Aucune campagne n&apos;est encore deployee sur ce registre
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-              Pour initier une premiere collecte, verifiez un compte porteur de
-              projet dans le registre KYC puis deployez une campagne depuis
-              l&apos;assistant de creation.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
               <Link
                 to="/issuer/new"
                 className="btn-tactile inline-flex min-h-[40px] items-center gap-2 rounded-[10px] bg-slate-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink"
@@ -490,7 +525,7 @@ export function CataloguePage() {
       {!loading && !error && filteredCampaigns.length > 0 && (
         <section
           aria-label="Liste des campagnes"
-          className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+          className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
         >
           {filteredCampaigns.map((campaign) => {
             const goalPct = computeFundingPercent(
@@ -560,8 +595,10 @@ export function CataloguePage() {
 
                     <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
                       <div
-                        className={`h-full rounded-full transition-all duration-200 ${
-                          goalReached ? "bg-olive" : "bg-sienna"
+                        className={`h-full rounded-full transition-[width] duration-200 ${
+                          goalReached
+                            ? "bg-olive"
+                            : "bg-gradient-to-r from-slate-ink to-ivory"
                         }`}
                         style={{ width: `${barWidth}%` }}
                       />

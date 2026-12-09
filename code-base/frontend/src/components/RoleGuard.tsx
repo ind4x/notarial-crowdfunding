@@ -51,6 +51,7 @@ const ROLE_COPY: Record<
 export function RoleGuard({ required, children }: RoleGuardProps) {
   const {
     account,
+    config,
     isConnected,
     isWrongNetwork,
     connectWallet,
@@ -68,7 +69,7 @@ export function RoleGuard({ required, children }: RoleGuardProps) {
 
   if (!isConnected || !account) {
     return (
-      <section className="mx-auto max-w-xl rounded-[16px] bg-surface p-6 shadow-deed">
+      <section className="max-w-2xl rounded-[16px] bg-surface p-6 shadow-deed">
         <div className="flex items-start gap-4">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-muted text-slate-ink">
             <Wallet className="size-5" strokeWidth={1.75} />
@@ -105,7 +106,7 @@ export function RoleGuard({ required, children }: RoleGuardProps) {
 
   if (isWrongNetwork) {
     return (
-      <section className="mx-auto max-w-xl rounded-[16px] bg-surface p-6 shadow-deed">
+      <section className="max-w-2xl rounded-[16px] bg-surface p-6 shadow-deed">
         <div className="flex items-start gap-4">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-carmine/10 text-carmine">
             <ShieldAlert className="size-5" strokeWidth={1.75} />
@@ -115,8 +116,11 @@ export function RoleGuard({ required, children }: RoleGuardProps) {
               Reseau Ethereum non concordant
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-              Votre portefeuille est connecte a un autre reseau. Basculez vers le noeud local
-              Hardhat pour interagir avec les contrats du registre.
+              Votre portefeuille est connecte a un autre reseau. Basculez vers{" "}
+              {config.chainId === 11155111
+                ? "Ethereum Sepolia (11155111)"
+                : `le reseau cible (Chain ID ${config.chainId})`}{" "}
+              pour interagir avec les contrats du registre.
             </p>
             <div className="mt-5">
               <button
@@ -125,7 +129,11 @@ export function RoleGuard({ required, children }: RoleGuardProps) {
                 className="btn-tactile inline-flex min-h-[40px] items-center gap-2 rounded-[10px] bg-slate-ink px-4 py-2 text-sm font-medium text-canvas hover:bg-ink"
               >
                 <RefreshCw className="size-4" strokeWidth={1.75} />
-                <span>Basculer sur le reseau local</span>
+                <span>
+                  {config.chainId === 11155111
+                    ? "Basculer sur Sepolia"
+                    : "Basculer sur le reseau configure"}
+                </span>
               </button>
             </div>
           </div>
@@ -155,7 +163,7 @@ export function RoleGuard({ required, children }: RoleGuardProps) {
   const copy = ROLE_COPY[required];
 
   return (
-    <section className="mx-auto max-w-xl rounded-[16px] bg-surface p-6 shadow-deed">
+    <section className="max-w-2xl rounded-[16px] bg-surface p-6 shadow-deed">
       <div className="flex items-start gap-4">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-ivory/50 text-sienna">
           <Lock className="size-5" strokeWidth={1.75} />
