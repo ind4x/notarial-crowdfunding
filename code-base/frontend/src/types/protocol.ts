@@ -33,6 +33,7 @@ export type MilestoneStatusValue = (typeof MilestoneStatus)[keyof typeof Milesto
 export interface DeploymentConfig {
   chainId: number;
   rpcUrl: string;
+  deployBlock?: number;
   identityRegistry: string;
   investmentShares: string;
   secondaryMarket: string;

@@ -4,8 +4,13 @@ import identityRegistryAbiJson from "../abi/IdentityRegistry.json";
 import investmentCampaignAbiJson from "../abi/InvestmentCampaign.json";
 import investmentSharesAbiJson from "../abi/InvestmentShares.json";
 import secondaryMarketAbiJson from "../abi/SecondaryMarket.json";
-import defaultDeploymentsJson from "./deployments.local.json";
+import localDeploymentsJson from "./deployments.local.json";
+import sepoliaDeploymentsJson from "./deployments.sepolia.json";
 import type { DeploymentConfig } from "../types/protocol";
+
+const ACTIVE_NETWORK = String(import.meta.env.VITE_NETWORK ?? "local").trim().toLowerCase();
+const defaultDeploymentsJson =
+  ACTIVE_NETWORK === "sepolia" ? sepoliaDeploymentsJson : localDeploymentsJson;
 
 const DEPLOYMENT_OVERRIDE_STORAGE_KEY = "actechain_deployment_override_v1";
 
@@ -18,6 +23,7 @@ export const SECONDARY_MARKET_ABI = secondaryMarketAbiJson as unknown as Contrac
 export const DEFAULT_DEPLOYMENT_CONFIG: DeploymentConfig = {
   chainId: Number(defaultDeploymentsJson.chainId),
   rpcUrl: String(defaultDeploymentsJson.rpcUrl),
+  deployBlock: Number(defaultDeploymentsJson.deployBlock ?? 0),
   identityRegistry: String(defaultDeploymentsJson.identityRegistry),
   investmentShares: String(defaultDeploymentsJson.investmentShares),
   secondaryMarket: String(defaultDeploymentsJson.secondaryMarket),
@@ -48,6 +54,10 @@ export function getDeploymentConfig(): DeploymentConfig {
       rpcUrl: isValidNonEmptyString(parsed.rpcUrl)
         ? parsed.rpcUrl.trim()
         : DEFAULT_DEPLOYMENT_CONFIG.rpcUrl,
+      deployBlock:
+        typeof parsed.deployBlock === "number" && Number.isFinite(parsed.deployBlock) && parsed.deployBlock >= 0
+          ? parsed.deployBlock
+          : DEFAULT_DEPLOYMENT_CONFIG.deployBlock,
       identityRegistry: isValidNonEmptyString(parsed.identityRegistry)
         ? parsed.identityRegistry.trim()
         : DEFAULT_DEPLOYMENT_CONFIG.identityRegistry,
@@ -74,6 +84,10 @@ export function saveDeploymentOverride(partial: Partial<DeploymentConfig>): Depl
         ? partial.chainId
         : current.chainId,
     rpcUrl: isValidNonEmptyString(partial.rpcUrl) ? partial.rpcUrl.trim() : current.rpcUrl,
+    deployBlock:
+      typeof partial.deployBlock === "number" && Number.isFinite(partial.deployBlock) && partial.deployBlock >= 0
+        ? partial.deployBlock
+        : current.deployBlock,
     identityRegistry: isValidNonEmptyString(partial.identityRegistry)
       ? partial.identityRegistry.trim()
       : current.identityRegistry,
@@ -162,6 +176,15 @@ export function shortenAddress(addr: string, prefixLen = 6, suffixLen = 4): stri
   if (!addr) return "";
   if (addr.length <= prefixLen + suffixLen + 3) return addr;
   return `${addr.slice(0, prefixLen)}...${addr.slice(-suffixLen)}`;
+}
+
+export function getExplorerTxUrl(chainId: number, txHash: string): string | null {
+  const clean = txHash.trim();
+  if (!clean) return null;
+  if (chainId === 11155111) {
+    return `https://sepolia.etherscan.io/tx/${clean}`;
+  }
+  return null;
 }
 
 const CUSTOM_ERROR_MESSAGES: Record<string, string> = {

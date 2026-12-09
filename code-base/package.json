@@ -12,6 +12,8 @@
     "test:integration": "hardhat test test/integration/*.test.ts",
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy-local.ts --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy-local.ts --network sepolia",
+    "sync-abis": "ts-node scripts/sync-abis.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

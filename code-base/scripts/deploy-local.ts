@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { ethers } from "hardhat";
+import { ethers, network } from "hardhat";
 
 export interface DeployedProtocol {
   deployer: string;
@@ -8,11 +8,13 @@ export interface DeployedProtocol {
   investmentShares: string;
   secondaryMarket: string;
   campaignFactory: string;
+  deployBlock: number;
 }
 
 export async function deployProtocol(): Promise<DeployedProtocol> {
   const [deployer] = await ethers.getSigners();
   const adminAddress = await deployer.getAddress();
+  const deployBlock = await ethers.provider.getBlockNumber();
 
   const IdentityRegistry = await ethers.getContractFactory("IdentityRegistry");
   const identityRegistry = await IdentityRegistry.deploy(adminAddress);
@@ -58,11 +60,22 @@ export async function deployProtocol(): Promise<DeployedProtocol> {
     investmentShares: investmentSharesAddress,
     secondaryMarket: secondaryMarketAddress,
     campaignFactory: campaignFactoryAddress,
+    deployBlock,
   };
 }
 
 async function main(): Promise<void> {
   const deployed = await deployProtocol();
+  const net = await ethers.provider.getNetwork();
+  const chainId = Number(net.chainId);
+  const isSepolia = network.name === "sepolia" || chainId === 11155111;
+
+  const targetFilename = isSepolia
+    ? "deployments.sepolia.json"
+    : "deployments.local.json";
+  const rpcUrl = isSepolia
+    ? process.env.SEPOLIA_RPC_URL?.trim() || "https://ethereum-sepolia-rpc.publicnode.com"
+    : "http://127.0.0.1:8545";
 
   const deploymentsPath = path.resolve(
     __dirname,
@@ -70,15 +83,16 @@ async function main(): Promise<void> {
     "frontend",
     "src",
     "config",
-    "deployments.local.json"
+    targetFilename
   );
   if (fs.existsSync(path.dirname(deploymentsPath))) {
     fs.writeFileSync(
       deploymentsPath,
       JSON.stringify(
         {
-          chainId: 31337,
-          rpcUrl: "http://127.0.0.1:8545",
+          chainId,
+          rpcUrl,
+          deployBlock: deployed.deployBlock,
           identityRegistry: deployed.identityRegistry,
           investmentShares: deployed.investmentShares,
           secondaryMarket: deployed.secondaryMarket,
@@ -90,12 +104,14 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log("Protocol deployed successfully on local network:");
+  console.log(`Protocol deployed successfully on ${network.name} (chainId ${chainId}):`);
+  console.log(`  Deploy Block     : ${deployed.deployBlock}`);
   console.log(`  Admin / Notary   : ${deployed.deployer}`);
   console.log(`  IdentityRegistry : ${deployed.identityRegistry}`);
   console.log(`  InvestmentShares : ${deployed.investmentShares}`);
   console.log(`  SecondaryMarket  : ${deployed.secondaryMarket}`);
   console.log(`  CampaignFactory  : ${deployed.campaignFactory}`);
+  console.log(`  Frontend Config  : ${targetFilename}`);
 }
 
 if (require.main === module) {
