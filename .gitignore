@@ -19,6 +19,10 @@ npm-debug.log*
 .env.local
 .env.*.local
 .key/
+code-base/.seed-keys/
+local-accounts.txt
+demo-assets/
+docs/report/
 
 # OS & editor files
 .DS_Store

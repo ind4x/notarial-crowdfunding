@@ -79,9 +79,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="sticky top-0 z-40 border-b border-slate-ink/10 bg-surface/95 backdrop-blur-sm">
-        <div className="flex h-[72px] w-full items-center justify-between gap-6 px-4 sm:px-6 lg:px-10 xl:px-12">
+        <div className="flex h-[72px] w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           {/* Left: Brand mark + Primary navigation */}
-          <div className="flex min-w-0 items-center gap-6 lg:gap-8">
+          <div className="flex min-w-0 items-center gap-4">
             <Link
               to="/"
               className="group shrink-0 focus-visible:rounded-[8px]"
@@ -96,7 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
 
             <nav
-              className="hidden items-center gap-1 lg:flex"
+              className="hidden items-center gap-0.5 lg:flex"
               aria-label="Navigation principale"
             >
               {navItems.map((item) => (
@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `relative inline-flex h-10 items-center whitespace-nowrap rounded-[8px] px-3.5 text-sm transition-colors duration-150 ${
+                    `relative inline-flex h-9 items-center whitespace-nowrap rounded-[8px] px-2.5 text-[13px] transition-colors duration-150 ${
                       isActive
                         ? "bg-slate-ink/8 font-semibold text-slate-ink"
                         : "font-medium text-ink-muted hover:bg-surface-muted/80 hover:text-ink"
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <span>{item.label}</span>
                       {isActive && (
                         <span
-                          className="absolute right-3.5 bottom-1 left-3.5 h-[2px] rounded-full bg-ivory"
+                          className="absolute right-2.5 bottom-1 left-2.5 h-[2px] rounded-full bg-ivory"
                           aria-hidden="true"
                         />
                       )}
@@ -129,9 +129,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Right: Node status + Wallet controls */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <div
-              className="hidden h-9 items-center gap-2 rounded-[8px] bg-canvas px-3 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 md:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-[8px] bg-canvas px-2.5 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 xl:inline-flex"
               title={`Reseau cible : Chain ID ${config.chainId}`}
             >
               <span
@@ -140,7 +140,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }`}
                 aria-hidden="true"
               />
-              <span className="whitespace-nowrap">
+              <span className="hidden whitespace-nowrap 2xl:inline">
                 {config.chainId === 11155111
                   ? "Sepolia"
                   : config.chainId === 31337
@@ -150,7 +150,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             <div
-              className="hidden h-9 items-center gap-2 rounded-[8px] bg-canvas px-3 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-[8px] bg-canvas px-2.5 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 sm:inline-flex"
               title={
                 ipfsProvider === "pinata"
                   ? "Stockage IPFS Pinata Cloud operationnel"
@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }`}
                 aria-hidden="true"
               />
-              <span className="hidden whitespace-nowrap xl:inline">
+              <span className="hidden whitespace-nowrap 2xl:inline">
                 {ipfsProvider === "pinata"
                   ? "IPFS Pinata"
                   : ipfsProvider === "kubo"
@@ -177,11 +177,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <Link
               to="/aide"
-              className="btn-tactile hidden h-9 items-center gap-1.5 rounded-[8px] bg-canvas px-3 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 hover:bg-surface-muted hover:text-ink sm:inline-flex"
+              className="btn-tactile hidden h-9 items-center gap-1.5 rounded-[8px] bg-canvas px-2.5 text-xs font-medium text-ink-muted ring-1 ring-slate-ink/12 hover:bg-surface-muted hover:text-ink sm:inline-flex"
               title="Guide d'utilisation et diagnostic du compte"
             >
               <HelpCircle className="size-3.5 shrink-0 text-slate-ink" strokeWidth={1.75} />
-              <span className="whitespace-nowrap">Guide</span>
+              <span className="hidden whitespace-nowrap 2xl:inline">Guide</span>
             </Link>
 
             {isConnected && isWrongNetwork && (

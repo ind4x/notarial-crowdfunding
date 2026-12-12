@@ -110,9 +110,11 @@ HARDHAT_PID=$!
 wait_for_rpc
 echo "[hardhat] Node is ready. Test accounts are logged in $LOG_DIR/hardhat.log"
 
-# 6. Deploy protocol contracts and sync frontend deployments.local.json
+# 6. Deploy protocol contracts, sync deployments.local.json, and seed demo data
 echo "[deploy] Deploying contracts to localhost..."
 npm --prefix "$CODE_DIR" run deploy:local
+echo "[seed] Seeding local KYC accounts, mock campaigns, dividends, and market listing..."
+npm --prefix "$CODE_DIR" run seed:local
 
 # 7. Print summary and start Vite frontend in foreground
 echo ""

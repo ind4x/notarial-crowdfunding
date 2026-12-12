@@ -13,6 +13,8 @@
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy-local.ts --network localhost",
     "deploy:sepolia": "hardhat run scripts/deploy-local.ts --network sepolia",
+    "seed:local": "hardhat run scripts/seed-local.ts --network localhost",
+    "seed:sepolia": "hardhat run scripts/seed-sepolia.ts --network sepolia",
     "sync-abis": "ts-node scripts/sync-abis.ts",
     "typecheck": "tsc --noEmit"
   },

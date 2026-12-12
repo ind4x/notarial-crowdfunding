@@ -1,9 +1,9 @@
 {
   "chainId": 11155111,
   "rpcUrl": "https://ethereum-sepolia-rpc.publicnode.com",
-  "deployBlock": 0,
-  "identityRegistry": "",
-  "investmentShares": "",
-  "secondaryMarket": "",
-  "campaignFactory": ""
+  "deployBlock": 12311441,
+  "identityRegistry": "0x283067650641Cbf40C7308060C01E354ea030758",
+  "investmentShares": "0x36d86B752dfec563fD259D056581BFb0bc1567D7",
+  "secondaryMarket": "0x8bC211F432797E7f886c2E9342b0fE522fb46363",
+  "campaignFactory": "0xabb4CBd7929f57f783ef0Cd693b6cf702226aB9b"
 }
