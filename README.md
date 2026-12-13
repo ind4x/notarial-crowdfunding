@@ -374,4 +374,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Author
 
 - **Author:** Youssef Fellah ([ind4x_](https://github.com/ind4x))
+- **Author:** Meryem El Fellah ([meryem-el-fellah](https://github.com/meryem-el-fellah))
 - **Institution:** Universite Mundiapolis, Engineering Cycle
