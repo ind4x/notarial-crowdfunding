@@ -2,7 +2,7 @@
 
 Languages: **English** | [Français](analyse.md)
 
-This document presents the functional, business, technical, and security analysis of **Project 2 (Blockchain Module — Mundiapolis University, Computer Engineering Track)**, based on the project specification [Projet_Financement_participatif.pdf](../Projet_Financement_participatif.pdf). It explicitly distinguishes **facts from the specification** from the **architectural choices and advanced mechanisms** selected to build a complete hybrid platform.
+This document presents the functional, business, technical, and security analysis of **Project 2 (Blockchain Module — Mundiapolis University, Computer Engineering Track)**, based on the project specification [Projet_Financement_participatif.pdf](Projet_Financement_participatif.pdf). It explicitly distinguishes **facts from the specification** from the **architectural choices and advanced mechanisms** selected to build a complete hybrid platform.
 
 ## Context and Scope of the Specification
 

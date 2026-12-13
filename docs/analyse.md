@@ -2,7 +2,7 @@
 
 Langues : [English](analysis.en.md) | **Français**
 
-Ce document présente l'analyse fonctionnelle, métier, technique et sécuritaire du **Projet 2 (Module Blockchain — Université Mundiapolis, Filière Ingénierie Informatique)**, basée sur le cahier des charges [Projet_Financement_participatif.pdf](../Projet_Financement_participatif.pdf). Il distingue explicitement les **faits issus de l'énoncé** des **choix d'architecture et mécanismes avancés** retenus pour construire une plateforme hybride complète.
+Ce document présente l'analyse fonctionnelle, métier, technique et sécuritaire du **Projet 2 (Module Blockchain — Université Mundiapolis, Filière Ingénierie Informatique)**, basée sur le cahier des charges [Projet_Financement_participatif.pdf](Projet_Financement_participatif.pdf). Il distingue explicitement les **faits issus de l'énoncé** des **choix d'architecture et mécanismes avancés** retenus pour construire une plateforme hybride complète.
 
 ## Contexte et périmètre de l'énoncé
 
