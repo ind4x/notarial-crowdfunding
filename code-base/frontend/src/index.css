@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/*
+ * Sanzo Wada Color Combination ID 179 — Cobalt & Ochre:
+ * - Deep Lyons Blue (#1c4286) : Primary institutional brand, navigation chrome, primary CTA
+ * - Golden Yellow   (#f3a257) : Warm ochre accent, active highlights, focus rings (#c97a2b for AA text)
+ * - Red Orange      (#dd4027) : Semantic alert, disputes, default / revoked status
+ *
+ * Crisp Institutional Neutrals & Semantic Teal:
+ * - Canvas  : #f8fafc
+ * - Surface : #ffffff
+ * - Muted   : #f0f4fa
+ * - Ink     : #0f1b33 (>= 15:1 on canvas)
+ * - Ink-2   : #4b5c7a (>= 6.5:1 on canvas)
+ * - Success : #0f766e (Verified / approved / funded semantic status)
+ */
+
+@theme {
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0f4fa;
+  --color-ink: #0f1b33;
+  --color-ink-muted: #4b5c7a;
+  --color-slate-ink: #1c4286;
+  --color-sienna: #c97a2b;
+  --color-ochre: #f3a257;
+  --color-ivory: #f9d5a7;
+  --color-olive: #0f766e;
+  --color-carmine: #dd4027;
+
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light;
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Tabular numerals for ETH amounts, shares, timestamps, and percentages */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp cobalt-tinted layered elevation */
+.shadow-deed {
+  box-shadow:
+    0 1px 2px rgba(15, 27, 51, 0.05),
+    0 4px 14px rgba(28, 66, 134, 0.05),
+    0 0 0 1px rgba(28, 66, 134, 0.1);
+}
+
+.shadow-deed-hover {
+  box-shadow:
+    0 4px 10px rgba(15, 27, 51, 0.07),
+    0 14px 28px rgba(28, 66, 134, 0.1),
+    0 0 0 1px rgba(28, 66, 134, 0.28);
+}
+
+/* Browser surface theming: focus rings, carets, scrollbars */
+*:focus-visible {
+  outline: 2px solid var(--color-slate-ink);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--color-slate-ink);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(28, 66, 134, 0.22);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(28, 66, 134, 0.42);
+}
+
+/* Tactile button feedback (0.96 scale, specific transitions only) */
+.btn-tactile {
+  transition-property: transform, background-color, color, box-shadow, opacity, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.96);
+}

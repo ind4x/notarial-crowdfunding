@@ -2,7 +2,7 @@
 
 Langues : [English](analysis.en.md) | **Français**
 
-Ce document présente l'analyse fonctionnelle, métier, technique et sécuritaire du **Projet 2 (Module Blockchain — Université Mundiapolis, Filière Ingénierie Informatique)**, basée sur le cahier des charges [Projet_Financement_participatif.pdf](../Projet_Financement_participatif.pdf). Il distingue explicitement les **faits issus de l'énoncé** des **choix d'architecture et mécanismes avancés** retenus pour construire une plateforme hybride complète.
+Ce document présente l'analyse fonctionnelle, métier, technique et sécuritaire du **Projet 2 (Module Blockchain — Université Mundiapolis, Filière Ingénierie Informatique)**, basée sur le cahier des charges [Projet_Financement_participatif.pdf](Projet_Financement_participatif.pdf). Il distingue explicitement les **faits issus de l'énoncé** des **choix d'architecture et mécanismes avancés** retenus pour construire une plateforme hybride complète.
 
 ## Contexte et périmètre de l'énoncé
 
@@ -203,9 +203,9 @@ Les choix techniques ci-dessous privilégient la reproductibilité locale (fonct
 | :--- | :--- | :--- |
 | **Blockchain locale & tests** | **Hardhat** (TypeScript, Chai/Mocha) | Nœud local intégré, compilation Solidity, tests unitaires et d'attaque automatisés, manipulation native de l'horloge (`time.increaseTo`, `evm_increaseTime`). |
 | **Contrats intelligents** | **Solidity `^0.8.24` + OpenZeppelin Contracts v5** | Protection native contre les overflows, implémentations auditées (`AccessControl`, `ERC1155`, `ReentrancyGuard`, `EIP712`, `ECDSA`). |
-| **Stockage décentralisé** | **IPFS (Kubo) en local** | Autonome sans connexion Internet ni quota externe ; évite tout aléa réseau pendant la démonstration. |
+| **Stockage décentralisé** | **Pinata Cloud IPFS** (principal) / **IPFS Kubo local** (repli optionnel) | Épinglage adressé par contenu (`CIDv1`) accessible publiquement (pour la vérification `/verify` hors session) tout en conservant un repli local hors-ligne. |
 | **Chiffrement client** | **Web Crypto API** (AES-256-GCM + RSA-OAEP / ECDH) | Standard natif du navigateur, aucune dépendance cryptographique lourde ou non auditée. |
-| **Interface web** | **React + TypeScript + Vite + ethers.js v6** | Typage strict via TypeChain (généré par Hardhat), intégration directe avec MetaMask. |
+| **Interface web** | **React 18 + TypeScript + Vite + web3.js v4** | Intégration directe MetaMask (EIP-1193), lecture RPC sans portefeuille (`/verify`) et décodage dynamique des erreurs personnalisées Solidity (tests et scripts Hardhat sous `ethers.js v6` + TypeChain). |
 | **Portefeuille** | **MetaMask** | Démonstration réaliste des rôles distincts (Notaire, Porteur, Investisseurs) et des signatures EIP-712. |
 
 ### Contraintes pratiques issues du cahier des charges

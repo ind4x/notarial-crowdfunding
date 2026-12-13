@@ -38,7 +38,7 @@ Le système suit une architecture décentralisée en quatre couches dans laquell
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │             Couche Présentation & Portefeuille (Navigateur)             │
-│  React + TypeScript (Vite) │ ethers.js v6 + TypeChain │ MetaMask        │
+│  React + TypeScript (Vite) │ web3.js v4 + ABIs JSON   │ MetaMask        │
 │  Vues par rôle             │ Signatures EIP-712       │ PDF + /verify   │
 └───────────────────┬─────────────────────────────┬───────────────────────┘
                     │                             │
@@ -51,8 +51,9 @@ Le système suit une architecture décentralisée en quatre couches dans laquell
                     │                             │
                     ▼                             │ JSON-RPC (:8545)
 ┌───────────────────────────────────────┐         │ & Signatures EIP-712
-│  Stockage décentralisé (IPFS Kubo)    │         │
-│  RPC (:5001) & Passerelle (:8080)     │         │
+│  Stockage décentralisé (IPFS)         │         │
+│  Pinata Cloud IPFS (principal) ou     │         │
+│  IPFS Kubo local (:5001 / :8080)      │         │
 │  - Manifeste public (JSON en clair)   │         │
 │  - Dossier légal chiffré (AES-GCM)    │         │
 └───────────────────────────────────────┘         │
@@ -207,12 +208,12 @@ L'espace de travail des contrats intelligents (`code-base/`) et les couches hors
 | :--- | :--- | :--- |
 | **Contrats intelligents** | Solidity `0.8.24` (`evmVersion: "shanghai"`, `viaIR: true`, optimiseur `200` runs) | Séquestre on-chain, KYC, parts ERC-1155, jalons, dividendes et marché secondaire |
 | **Primitives de sécurité** | `@openzeppelin/contracts` `5.1.0` (verrouillé pour compatibilité Shanghai) | `AccessControl`, `ERC1155Supply`, `ReentrancyGuard`, `EIP712`, `ECDSA`, `Nonces` audités |
-| **Framework blockchain** | Hardhat `^2.22.17` + `@nomicfoundation/hardhat-toolbox` `^5.0.0` | Compilation, réseau EVM local (`chainId: 31337`), TypeChain (`ethers-v6`) et exécuteur de tests |
+| **Framework blockchain** | Hardhat `^2.22.17` + `@nomicfoundation/hardhat-toolbox` `^5.0.0` | Compilation, déploiement EVM local (`31337`) et Sepolia (`11155111`), TypeChain (`ethers-v6`) et exécuteur de tests |
 | **Langage et runtime** | TypeScript `^5.6.3`, `ts-node` `^10.9.2`, Node.js (`@types/node` `^22.10.0`) | Typage strict pour les scripts de déploiement, fixtures et tests automatisés |
-| **Suite de tests** | Mocha (`@types/mocha` `^10.0.9`) + Chai (`@types/chai` `^4.3.20`) | Suites de tests unitaires, de sécurité/réentrance et d'intégration de bout en bout |
-| **Stockage décentralisé** | IPFS Kubo local (API RPC `:5001`, passerelle HTTP `:8080`) | Épinglage hors ligne adressé par contenu (`CIDv1`, `sha2-256`) pour dossiers publics et chiffrés |
-| **Cryptographie client** | W3C Web Crypto API (`window.crypto.subtle`) | `AES-256-GCM`, `RSA-OAEP-2048`, `PBKDF2` et vérification `SHA-256` natifs dans le navigateur |
-| **Pile frontend cible** | React 18, TypeScript, Vite, ethers.js v6, MetaMask | Interface dApp multi-rôles, tiroir de simulation temporelle locale, générateur de certificat PDF et `/verify` |
+| **Suite de tests** | Mocha (`@types/mocha` `^10.0.9`) + Chai (`@types/chai` `^4.3.20`) | Suites de tests unitaires, de sécurité/réentrance et d'intégration de bout en bout (53 tests) |
+| **Stockage décentralisé** | Pinata Cloud IPFS (`pinJSONToIPFS` + Gateway) avec repli optionnel IPFS Kubo local | Épinglage adressé par contenu (`CIDv1`) pour manifestes publics et dossiers juridiques chiffrés AES-256-GCM |
+| **Cryptographie client** | W3C Web Crypto API (`window.crypto.subtle`) + `IndexedDB` | `AES-256-GCM`, `RSA-OAEP-2048`, `PBKDF2` et vérification `SHA-256` natifs dans le navigateur |
+| **Pile frontend** | React 18, TypeScript, Vite 6, Tailwind CSS v4, `web3.js v4`, `jsPDF`, MetaMask | Interface dApp multi-rôles ActeChain (9 pages), tiroir de simulation temporelle locale, certificat PDF/QR et `/verify` |
 
 ---
 
@@ -228,12 +229,22 @@ Final-Project/
 │   │   ├── interfaces/                 # Interfaces Solidity partagées (IIdentityRegistry, IInvestmentCampaign, IInvestmentShares)
 │   │   ├── v2/                         # Extensions de gouvernance v2 (NotaryMultisig, ActAmendment)
 │   │   └── mocks/                      # Contrats de test offensifs (ReentrancyAttacker)
-│   ├── scripts/                        # Scripts d'automatisation de déploiement et de configuration locale
+│   ├── frontend/                       # Application React 18 + Vite + TypeScript + web3.js v4 (ActeChain)
+│   │   ├── src/
+│   │   │   ├── abi/                    # ABIs JSON synchronisés des contrats
+│   │   │   ├── components/             # AppShell, RoleGuard, EncryptedDocumentViewer, MilestoneTimeline, LocalTimeDevTools
+│   │   │   ├── config/                 # deployments.local.json, deployments.sepolia.json, décodeur d'erreurs FR
+│   │   │   ├── contexts/               # Web3WalletContext, IdentityAndKeysContext
+│   │   │   ├── pages/                  # 9 vues multi-rôles (Catalogue, Détail, Onboarding, Porteur, Portefeuille, Marché, Notaire, Verify)
+│   │   │   └── services/               # Web Crypto AES/RSA, IPFS Pinata/Kubo, EIP-712, certificat PDF/QR
+│   │   └── .env.example                # Modèle réseau (local/sepolia) et JWT/passerelle Pinata
+│   ├── scripts/                        # Scripts de déploiement local/Sepolia, synchronisation ABI et CORS IPFS
 │   ├── test/
 │   │   ├── unit/                       # Tests unitaires par contrat et invariants mathématiques ERC-2222
 │   │   ├── security/                   # Tests de résilience à la réentrance et aux envois forcés d'ETH
 │   │   └── integration/                # Scénarios de cycle de vie complet (Riad de Fes 50 ETH)
-│   ├── hardhat.config.ts               # Configuration Solidity 0.8.24, EVM shanghai, réseau localhost et TypeChain
+│   ├── .env.example                    # Modèle optionnel RPC Sepolia, clé déployeur et clé Etherscan
+│   ├── hardhat.config.ts               # Configuration Solidity 0.8.24, EVM shanghai, réseaux localhost & sepolia, TypeChain
 │   ├── package.json                    # Dépendances et scripts npm
 │   └── tsconfig.json                   # Configuration du compilateur TypeScript
 ├── docs/
@@ -242,6 +253,7 @@ Final-Project/
 │   ├── conception.md                   # Architecture technique détaillée, preuves mathématiques et compromis (français)
 │   └── design.en.md                    # Architecture technique détaillée, preuves mathématiques et compromis (anglais)
 ├── Projet_Financement_participatif.pdf # Cahier des charges académique original
+├── start.sh                            # Lanceur complet en une commande (Hardhat + déploiement local + Vite)
 ├── README.md                           # Présentation du projet, architecture et guide d'utilisation (anglais)
 └── README.fr.md                        # Présentation du projet, architecture et guide d'utilisation (français)
 ```
@@ -298,11 +310,29 @@ npm run node
 
 ### 4. Déployer le protocole en local
 
-Dans un second terminal depuis `code-base/`, déployez la suite de contrats sur le nœud local en cours d'exécution :
+Dans un second terminal depuis `code-base/`, déployez la suite de contrats sur le nœud local en cours d'exécution (met automatiquement à jour `frontend/src/config/deployments.local.json`) :
 
 ```bash
 npm run deploy:local
 ```
+
+### 5. Configurer Pinata IPFS et démarrer le frontend
+
+Copiez `code-base/frontend/.env.example` vers `code-base/frontend/.env.local`, renseignez `VITE_PINATA_JWT` (et optionnellement `VITE_PINATA_GATEWAY`), puis démarrez l'application React :
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vous pouvez aussi démarrer toute la pile locale (nœud Hardhat + déploiement local + frontend Vite) en une seule commande depuis la racine du dépôt :
+
+```bash
+./start.sh
+```
+
+> Pour un déploiement sur le réseau de test Sepolia, copiez `code-base/.env.example` vers `code-base/.env`, renseignez `SEPOLIA_RPC_URL` et `DEPLOYER_PRIVATE_KEY`, exécutez `npm run deploy:sepolia` dans `code-base/`, puis définissez `VITE_NETWORK=sepolia` dans `code-base/frontend/.env.local`.
 
 ---
 
