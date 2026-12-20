@@ -2,15 +2,13 @@
 
 Languages: **English** | [Français](README.fr.md)
 
-`notarial-crowdfunding` is a hybrid Ethereum decentralized application (dApp) for multi-campaign crowdfunding with notarized legal-deed value, developed for the Blockchain module at Universite Mundiapolis.
+notarial-crowdfunding is an Ethereum dApp for multi-campaign crowdfunding backed by notarized legal deeds. It was built for the Blockchain module at Universite Mundiapolis.
 
-Rather than treating crowdfunding security and notarial document compliance as separate problems, `notarial-crowdfunding` unifies isolated ETH escrow, milestone-based post-funding governance, and reentrancy defenses with salted-hash on-chain KYC, client-side encrypted IPFS document anchoring, EIP-712 typed legal consent, and KYC-gated ERC-1155 share tokenization.
+Instead of treating crowdfunding security and notarial compliance separately, it combines isolated ETH escrow, milestone-based governance and reentrancy defenses with salted-hash on-chain KYC, client-side encrypted IPFS documents, EIP-712 typed legal consent, and KYC-gated ERC-1155 share tokens.
 
----
+## What it does
 
-## Core Features
-
-The platform separates its full deliverable core (**v1**) from advanced notarial governance extensions (**v2**) whose interfaces are pre-wired through OpenZeppelin `AccessControl` role delegation.
+The deliverable core is **v1**. The notarial governance extensions (**v2**) have their interfaces pre-wired through OpenZeppelin `AccessControl` role delegation.
 
 ### Core Platform (v1)
 
@@ -29,9 +27,7 @@ The platform separates its full deliverable core (**v1**) from advanced notarial
 - **Notary College Multisig (`NotaryMultisig`):** Replaces single-notary authority on `NOTARY_ROLE` and `DEFAULT_ADMIN_ROLE` with an M-of-N approval threshold (for example, 2-of-3 notaries) requiring an IPFS justification CID for critical actions such as identity revocation, dispute arbitration, and amendment ratification.
 - **Versioned IPFS Amendment Chain (`ActAmendment`):** Appends cryptographically linked legal amendments (`previousCid` chaining from the immutable initial `legalDocCid`) that take effect only after share-weighted investor majority approval and notary ratification.
 
----
-
-## Architecture
+## How it is built
 
 The system follows a four-layer decentralized architecture where the browser connects directly to local IPFS Kubo storage and the Ethereum Virtual Machine without any centralized backend database:
 
@@ -85,9 +81,7 @@ The system follows a four-layer decentralized architecture where the browser con
 3. **`InvestmentShares` to `InvestmentCampaign` Synchronization:** Every mint, burn, or peer-to-peer transfer in `InvestmentShares._update` verifies KYC status for sender and recipient, enforces active voting transfer locks, and calls `campaign.onSharesTransfer(from, to, value)` to update ERC-2222 dividend corrections before balances mutate.
 4. **`SecondaryMarket` Atomic Settlement:** Executes delivery-versus-payment transfers by validating both parties' KYC status, verifying the buyer's EIP-712 `ShareTransferAgreement` against the campaign's `legalDocCid`, calling `InvestmentShares.safeTransferFrom`, and crediting pull-withdrawable ETH proceeds to the seller.
 
----
-
-## Smart Contracts Reference
+## Smart contracts
 
 Each Solidity file in `code-base/contracts/` has a single, bounded responsibility to enforce financial isolation, minimize attack surfaces, and keep audit boundaries explicit.
 
@@ -129,9 +123,7 @@ Each Solidity file in `code-base/contracts/` has a single, bounded responsibilit
 9. **[`ReentrancyAttacker.sol`](code-base/contracts/mocks/ReentrancyAttacker.sol)**
    - **Utility:** Offensive mock contract (implementing `IERC1155Receiver` and `IERC1271` so it can participate as a verified smart contract investor) used exclusively in `test/security/ReentrancyAttack.test.ts` to empirically prove that reentrancy attempts against `refund()`, `claimRevenue()`, `claimDefaultRefund()`, `SecondaryMarket.withdrawProceeds()`, and `onERC1155Received` callbacks are blocked.
 
----
-
-## Implementation Overview
+## Key mechanisms
 
 The smart contract suite enforces seven core financial, cryptographic, and security invariants directly in Solidity `0.8.24` with OpenZeppelin Contracts v5.
 
@@ -180,9 +172,7 @@ Because any IPFS file is retrievable by anyone holding its CID, confidential leg
 - The DEK is wrapped individually via `RSA-OAEP-2048` (`SHA-256`) using each authorized party's public key from `IdentityRegistry`.
 - To preserve CID immutability when new verified investors request document access after campaign creation, `legalDocCid` references only the immutable encrypted bundle (with initial issuer and notary wrapped keys), while investor-specific wrapped keys are stored on-chain via `grantDocumentAccess(investor, wrappedKey)`.
 
----
-
-## Technical Choices and Trade-offs
+## Design trade-offs
 
 Every architectural decision balances security, gas predictability, auditability, legal clarity, and 100% offline local reproducibility.
 
@@ -198,8 +188,6 @@ Every architectural decision balances security, gas predictability, auditability
 | **Contract Mutability** | Immutable `InvestmentCampaign` + v2 `ActAmendment` chain | Upgradeable proxies (UUPS / Transparent Proxy) | Prevents post-funding rug-pulls by administrators or issuers and aligns with notarial contract law where signed financial terms cannot be silently rewritten. Legal updates append versioned amendments instead of mutating bytecode. |
 | **Tooling and EVM Target** | Hardhat + TypeScript + `evmVersion: "shanghai"` | Foundry; Truffle / Ganache | Unifies Solidity compilation, TypeChain `ethers-v6` typings, EIP-712 test fixtures, and time manipulation (`time.increaseTo`) in TypeScript. Pinning `evmVersion: "shanghai"` avoids Cancun opcodes (`MCOPY`, `TSTORE`) for backward compatibility with local evaluation nodes such as Ganache. |
 
----
-
 ## Technology Stack
 
 The smart contract workspace (`code-base/`) and off-chain layers use the following verified technologies and versions:
@@ -214,8 +202,6 @@ The smart contract workspace (`code-base/`) and off-chain layers use the followi
 | **Decentralized Storage** | Pinata Cloud IPFS (`pinJSONToIPFS` + Gateway) with optional local IPFS Kubo fallback | Content-addressed pinning (`CIDv1`) for public manifests and AES-256-GCM encrypted legal bundles |
 | **Client Cryptography** | W3C Web Crypto API (`window.crypto.subtle`) + `IndexedDB` | Browser-native `AES-256-GCM`, `RSA-OAEP-2048`, `PBKDF2`, and `SHA-256` verification |
 | **Frontend Stack** | React 18, TypeScript, Vite 6, Tailwind CSS v4, `web3.js v4`, `jsPDF`, MetaMask | Multi-role ActeChain dApp (9 pages), local time simulation drawer, PDF/QR certificate generator, and `/verify` |
-
----
 
 ## Repository Structure
 
@@ -251,16 +237,16 @@ Final-Project/
 │   ├── analyse.md                      # Functional, business, and traceability analysis (French)
 │   ├── analysis.en.md                  # Functional, business, and traceability analysis (English)
 │   ├── conception.md                   # Detailed technical architecture, math proofs, and trade-offs (French)
-│   └── design.en.md                    # Detailed technical architecture, math proofs, and trade-offs (English)
-├── Projet_Financement_participatif.pdf # Original academic project specification
+│   ├── design.en.md                    # Detailed technical architecture, math proofs, and trade-offs (English)
+│   ├── Projet_Financement_participatif.pdf # Original academic project specification
+│   ├── report.pdf                      # Project report
+│   └── ActeChain_Soutenance-v3.pptx    # Defense slides
 ├── start.sh                            # One-command local Hardhat + deploy + Vite dev stack launcher
 ├── README.md                           # Project overview, architecture, and usage guide (English)
 └── README.fr.md                        # Project overview, architecture, and usage guide (French)
 ```
 
----
-
-## Installation
+## Prerequisites and setup
 
 ### Prerequisites
 
@@ -278,9 +264,7 @@ cd notarial-crowdfunding/code-base
 npm install
 ```
 
----
-
-## Quick Start
+## Run it locally
 
 Run the following commands from `code-base/` to compile the contracts, start a local Hardhat node, and deploy the protocol locally.
 
@@ -334,9 +318,7 @@ Alternatively, launch the entire local stack (Hardhat node + local deployment + 
 
 > For Sepolia testnet deployment, copy `code-base/.env.example` to `code-base/.env`, fill in `SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY`, run `npm run deploy:sepolia` in `code-base/`, and set `VITE_NETWORK=sepolia` in `code-base/frontend/.env.local`.
 
----
-
-## Verification & Testing
+## Tests
 
 Execute the automated Hardhat test suites from `code-base/` to verify contract behavior, ERC-2222 dividend invariants, reentrancy defenses, and full campaign lifecycles.
 
@@ -354,25 +336,23 @@ npm run test:security
 npm run test:integration
 ```
 
----
-
-## Documentation
+## Further reading
 
 Detailed engineering specifications are maintained in both English and French in the `docs/` directory:
 
 - **Functional and Business Analysis:** [English](docs/analysis.en.md) | [Français](docs/analyse.md) — Project scope, hybrid justification combining Idea 1 and Idea 2, actors, state machine, v1/v2 prioritization, and requirement traceability matrix.
 - **Technical Design Specification:** [English](docs/design.en.md) | [Français](docs/conception.md) — Complete Solidity contract specifications, ERC-2222 mathematical proofs, Mermaid sequence diagrams, AES-256-GCM / RSA-OAEP IPFS protocol, threat model, comparative architectural trade-offs, and defense demonstration script.
 
----
+Contribution guidelines are in [CONTRIBUTING.md](CONTRIBUTING.md). The French version of this README is [README.fr.md](README.fr.md).
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
+MIT. See [LICENSE](LICENSE).
 
 ## Author
 
-- **Author:** Youssef Fellah ([ind4x_](https://github.com/ind4x))
-- **Author:** Meryem El Fellah ([meryem-el-fellah](https://github.com/meryem-el-fellah))
-- **Institution:** Universite Mundiapolis, Engineering Cycle
+Youssef Fellah (ind4x_) - https://github.com/ind4x
+
+## Collaborators
+
+- meryem-el-fellah - https://github.com/meryem-el-fellah
